@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>CONQUER</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#eef4ff;font:16px system-ui;overflow:hidden}#hud{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#111c30;border-bottom:1px solid #263650}#brand{font-weight:900;letter-spacing:3px;color:#65d8ff}#stats{display:flex;gap:16px;font-size:13px}#arena{width:100vw;height:calc(100dvh - 112px);display:block;touch-action:none;background:radial-gradient(ellipse at center,#172844,#0b1220 75%)}#bottom{height:54px;display:flex;align-items:center;justify-content:center;gap:10px;background:#111c30}button{border:1px solid #385174;background:#1b2b45;color:white;border-radius:12px;padding:9px 15px;font-weight:700}button:active{background:#27618a}.hint{font-size:11px;color:#9fb2cc}#toast{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:#203652;padding:8px 16px;border-radius:20px;display:none;font-size:13px}#overlay{position:absolute;inset:58px 0 54px;background:#08101deF;display:none;align-items:center;justify-content:center;text-align:center}#panel{padding:28px;border:1px solid #365477;background:#14243a;border-radius:20px;max-width:320px}h1{margin:0 0 8px;color:#65d8ff}
+</style></head><body>
+<header id="hud"><div id="brand">CONQUER</div><div id="stats"><span>⚡ <b id="energy">0</b></span><span>🏰 <b id="owned">1</b></span><span>🌍 <b id="level">1</b></span></div></header>
+<canvas id="arena"></canvas><div id="toast"></div>
+<div id="bottom"><button id="upgrade">Улучшить базу · 30</button><span class="hint">Выбери свою базу → цель</span><button id="restart">↻</button></div>
+<div id="overlay"><div id="panel"><h1 id="result">ПОБЕДА!</h1><p id="message">Ты захватил карту</p><button onclick="newGame()">Играть снова</button></div></div>
+<script>
+const canvas=document.getElementById('arena'),ctx=canvas.getContext('2d');
+let nodes=[],shots=[],selected=-1,drag=null,energy=0,level=1,ended=false,last=0,aiClock=0;
+const colors=['#38bdf8','#fb6578','#a78bfa'];let W=0,H=0;
+function resize(){let r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);draw()}
+function newGame(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;nodes=[
+{x:W*.15,y:H*.48,owner:0,n:32,rate:1.5,kind:2},{x:W*.35,y:H*.22,owner:-1,n:12,rate:1,kind:1},{x:W*.48,y:H*.55,owner:-1,n:18,rate:1.4,kind:2},{x:W*.72,y:H*.25,owner:1,n:28,rate:1.7,kind:2},{x:W*.83,y:H*.68,owner:-1,n:14,rate:1,kind:1},{x:W*.28,y:H*.78,owner:-1,n:10,rate:1,kind:1},{x:W*.58,y:H*.82,owner:2,n:24,rate:1.5,kind:2},{x:W*.88,y:H*.43,owner:1,n:12,rate:1,kind:1}];
+shots=[];selected=-1;energy=0;level=1;ended=false;document.getElementById('overlay').style.display='none';updateHud();draw()}
+function updateHud(){document.getElementById('energy').textContent=Math.floor(energy);document.getElementById('owned').textContent=nodes.filter(n=>n.owner===0).length;document.getElementById('level').textContent=level;document.getElementById('upgrade').textContent='Улучшить базу · '+(30*level)}
+function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1100)}
+function send(a,b){if(a===b||nodes[a].owner!==0)return;let n=nodes[a].n;if(n<2)return;let amount=Math.floor(n*.58);nodes[a].n-=amount;shots.push({a,b,owner:0,n:amount,t:0})}
+function hit(x,y){for(let i=0;i<nodes.length;i++){let n=nodes[i];if(Math.hypot(x-n.x,y-n.y)<25)return i}return -1}
+function pos(e){let r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{let p=pos(e),i=hit(p.x,p.y);if(i>=0){if(selected>=0&&selected!==i&&nodes[selected].owner===0){send(selected,i);selected=-1}else if(nodes[i].owner===0)selected=i;else if(selected>=0){send(selected,i);selected=-1}else toast('Сначала выбери свою базу')}else selected=-1;draw()});
+canvas.addEventListener('pointermove',e=>{if(selected>=0){let p=pos(e);drag=p;draw()}});
+document.getElementById('upgrade').onclick=()=>{let cost=30*level;if(energy<cost){toast('Недостаточно энергии');return}energy-=cost;level++;nodes.filter(n=>n.owner===0).forEach(n=>n.rate+=.35);updateHud();toast('Производство усилено!')};
+document.getElementById('restart').onclick=newGame;
+function finish(win){ended=true;document.getElementById('result').textContent=win?'ПОБЕДА!':'ПОРАЖЕНИЕ';document.getElementById('message').textContent=win?'Ты захватил все территории':'Твои базы потеряны';document.getElementById('overlay').style.display='flex'}
+function tick(dt){if(ended)return;nodes.forEach(n=>{if(n.owner!==-1)n.n=Math.min(160,n.n+n.rate*dt)});aiClock+=dt;if(aiClock>2.8){aiClock=0;let enemies=nodes.map((n,i)=>({n,i})).filter(o=>o.n.owner>0&&o.n.n>15);enemies.forEach(o=>{let targets=nodes.map((n,i)=>({n,i})).filter(t=>t.n.owner!==o.n.owner).sort((a,b)=>Math.hypot(a.n.x-o.n.x,a.n.y-o.n.y)-Math.hypot(b.n.x-o.n.x,b.n.y-o.n.y));if(targets[0]&&Math.random()<.65){let amount=Math.floor(o.n.n*.35);o.n.n-=amount;shots.push({a:o.i,b:targets[0].i,owner:o.n.owner,n:amount,t:0})}})}
+shots.forEach(s=>{s.t+=dt*1.1;if(s.t>=1){let target=nodes[s.b];if(target.owner===s.owner)target.n+=s.n;else{target.n-=s.n;if(target.n<0){target.owner=s.owner;target.n=Math.abs(target.n)}}s.done=true}});shots=shots.filter(s=>!s.done);
+if(!nodes.some(n=>n.owner===0)){finish(false);return}if(nodes.every(n=>n.owner===0)){finish(true);return}updateHud()}
+function draw(){if(!W)return;ctx.clearRect(0,0,W,H);ctx.strokeStyle='#243b5a';ctx.lineWidth=1;for(let x=20;x<W;x+=38){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=20;y<H;y+=38){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+nodes.forEach((n,i)=>{let c=n.owner<0?'#64748b':colors[n.owner];ctx.beginPath();ctx.arc(n.x,n.y,30+n.kind*3,0,Math.PI*2);ctx.fillStyle=c+'22';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=3;ctx.stroke();if(i===selected){ctx.beginPath();ctx.arc(n.x,n.y,42,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}ctx.fillStyle='#fff';ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.fillText(Math.floor(n.n),n.x,n.y+6);ctx.font='10px system-ui';ctx.fillStyle='#c5d5e9';ctx.fillText(n.kind===2?'FORT':'OUTPOST',n.x,n.y+47)});
+shots.forEach(s=>{let a=nodes[s.a],b=nodes[s.b],x=a.x+(b.x-a.x)*s.t,y=a.y+(b.y-a.y)*s.t;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fillStyle=colors[s.owner];ctx.fill()})}
+function loop(t){let dt=Math.min((t-last)/1000||0,.05);last=t;tick(dt);draw();requestAnimationFrame(loop)}
+window.addEventListener('resize',resize);resize();newGame();requestAnimationFrame(loop);
+</script></body></html>
