@@ -7,9 +7,5 @@
 /profile:Reach
 /compress:False
 
-#---------------------------------- Content ---------------------------------#
-
-#begin Shaders/Glow.fx
-/importer:EffectImporter
-/processor:EffectProcessor
-/build:Shaders/Glow.fx
+# Shader glow uses the optimized additive texture fallback on Android.
+# Keep this content project empty so MGFXC/Wine is not required for APK builds.
