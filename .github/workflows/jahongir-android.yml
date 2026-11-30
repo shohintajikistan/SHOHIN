@@ -6,6 +6,7 @@ on:
     paths:
       - 'jahongir/**'
       - '.github/workflows/jahongir-android.yml'
+      - 'global.json'
 
 jobs:
   build:
