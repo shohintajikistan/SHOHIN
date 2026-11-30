@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using Microsoft.Xna.Framework.Input.Touch;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,21 +15,25 @@ public sealed class Game1 : Game
     private Texture2D _pixel = null!;
     private readonly List<BaseNode> _bases = new();
     private readonly List<Army> _armies = new();
-    private readonly Random _random = new(17);
-    private BaseNode? _selected;
+    private readonly HashSet<BaseNode> _selected = new();
+    private readonly Random _random = new(2026);
     private int _level = 1;
-    private float _spawnTimer;
+    private float _aiTimer;
+    private float _campaignBanner = 3f;
     private bool _paused;
+    private bool _defeat;
 
     private static readonly Color[] Factions =
     {
-        new(52, 160, 255), new(244, 83, 91), new(255, 190, 55), new(157, 104, 245)
+        new(42, 164, 255), new(244, 76, 88), new(255, 184, 54), new(164, 105, 245)
     };
 
     public Game1()
     {
         _graphics = new GraphicsDeviceManager(this);
         _graphics.IsFullScreen = true;
+        _graphics.PreferredBackBufferWidth = 1280;
+        _graphics.PreferredBackBufferHeight = 720;
         Content.RootDirectory = "Content";
         IsMouseVisible = false;
         Window.AllowUserResizing = false;
@@ -36,9 +41,8 @@ public sealed class Game1 : Game
 
     protected override void Initialize()
     {
-        _graphics.PreferredBackBufferWidth = 1280;
-        _graphics.PreferredBackBufferHeight = 720;
         _graphics.ApplyChanges();
+        TouchPanel.EnabledGestures = GestureType.None;
         CreateLevel(_level);
         base.Initialize();
     }
@@ -54,56 +58,60 @@ public sealed class Game1 : Game
     {
         _bases.Clear();
         _armies.Clear();
-        _selected = null;
-        int count = Math.Min(9 + level * 2, 30);
+        _selected.Clear();
+        _defeat = false;
+        _campaignBanner = 3f;
+
+        int count = Math.Min(10 + level * 2, 36);
+        int enemyCount = Math.Min(1 + level / 4, 3);
+        var points = new List<Vector2>();
+        // Keep bases separated so every level remains readable on a phone.
         for (int i = 0; i < count; i++)
         {
-            float x = 100 + (float)_random.NextDouble() * 1080;
-            float y = 100 + (float)_random.NextDouble() * 520;
-            int owner = i == 0 ? 0 : i == count - 1 ? 1 : -1;
-            _bases.Add(new BaseNode(new Vector2(x, y), owner, owner < 0 ? 12 : 28 + level * 3));
+            Vector2 p = Vector2.Zero;
+            for (int attempt = 0; attempt < 90; attempt++)
+            {
+                p = new Vector2(92 + (float)_random.NextDouble() * 1096,
+                               112 + (float)_random.NextDouble() * 500);
+                if (points.All(old => Vector2.DistanceSquared(old, p) > 82 * 82)) break;
+            }
+            points.Add(p);
         }
+
+        _bases.Add(new BaseNode(points[0], 0, 42 + level * 2, 1.25f));
+        for (int e = 0; e < enemyCount; e++)
+        {
+            int index = count - 1 - e;
+            _bases.Add(new BaseNode(points[index], e + 1, 38 + level * 3, 1.25f + level * .025f));
+        }
+        for (int i = 1; i < count - enemyCount; i++)
+            _bases.Add(new BaseNode(points[i], -1, 12 + level / 2, .9f + (float)_random.NextDouble() * .4f));
+
+        // Scatter the player's starting force across a small home cluster.
+        foreach (var b in _bases.Where(b => b.Owner == 0).Skip(1))
+            b.Troops = 18 + level;
     }
 
     protected override void Update(GameTime gameTime)
     {
         if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed)
-            Exit();
-
+        {
+            if (_defeat) { _level = 1; CreateLevel(_level); }
+            else _paused = !_paused;
+        }
         if (_paused) { base.Update(gameTime); return; }
-        float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+
+        float dt = Math.Min(.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        _campaignBanner = Math.Max(0, _campaignBanner - dt);
+
         foreach (var b in _bases.Where(b => b.Owner >= 0))
-            b.Troops = Math.Min(999, b.Troops + (int)(dt * (1.2f + _level * .08f)));
+            b.Troops = Math.Min(999, b.Troops + b.Production * dt);
 
-        foreach (var army in _armies.ToArray())
-        {
-            Vector2 delta = army.Target.Position - army.Position;
-            float distance = delta.Length();
-            float step = 210f * dt;
-            if (distance <= step)
-            {
-                army.Target.Troops -= army.Count;
-                if (army.Target.Troops < 0)
-                {
-                    army.Target.Owner = army.Owner;
-                    army.Target.Troops = Math.Abs(army.Target.Troops);
-                }
-                _armies.Remove(army);
-            }
-            else army.Position += Vector2.Normalize(delta) * step;
-        }
-
-        _spawnTimer += dt;
-        if (_spawnTimer > Math.Max(2.0f, 5.5f - _level * .12f))
-        {
-            _spawnTimer = 0;
-            var source = _bases.Where(b => b.Owner == 1 && b.Troops > 12).OrderByDescending(b => b.Troops).FirstOrDefault();
-            var target = _bases.Where(b => b.Owner != 1).OrderBy(b => Vector2.DistanceSquared(b.Position, source?.Position ?? Vector2.Zero)).FirstOrDefault();
-            if (source != null && target != null) Send(source, target, Math.Max(5, source.Troops / 2));
-        }
-
+        UpdateArmies(dt);
+        UpdateOpponents(dt);
         HandleTouch();
-        if (_bases.Count(b => b.Owner == 0) == 0) CreateLevel(_level);
+
+        if (!_bases.Any(b => b.Owner == 0) && !_defeat) _defeat = true;
         if (_bases.All(b => b.Owner == 0))
         {
             _level++;
@@ -112,68 +120,188 @@ public sealed class Game1 : Game
         base.Update(gameTime);
     }
 
+    private void UpdateArmies(float dt)
+    {
+        foreach (var army in _armies.ToArray())
+        {
+            Vector2 delta = army.Target.Position - army.Position;
+            float distance = delta.Length();
+            float step = 245f * dt;
+            if (distance <= step)
+            {
+                ResolveBattle(army);
+                _armies.Remove(army);
+            }
+            else if (distance > .01f)
+                army.Position += delta / distance * step;
+        }
+    }
+
+    private void ResolveBattle(Army army)
+    {
+        var target = army.Target;
+        if (target.Owner == army.Owner)
+        {
+            target.Troops = Math.Min(999, target.Troops + army.Count);
+            return;
+        }
+
+        target.Troops -= army.Count;
+        if (target.Troops < 0)
+        {
+            target.Owner = army.Owner;
+            target.Troops = -target.Troops;
+        }
+        else if (target.Troops == 0)
+        {
+            target.Owner = army.Owner;
+            target.Troops = 1;
+        }
+    }
+
+    private void UpdateOpponents(float dt)
+    {
+        _aiTimer += dt;
+        if (_aiTimer < Math.Max(1.4f, 4.8f - _level * .10f)) return;
+        _aiTimer = 0;
+
+        foreach (int faction in Enumerable.Range(1, 3))
+        {
+            var sources = _bases.Where(b => b.Owner == faction && b.Troops > 18)
+                .OrderByDescending(b => b.Troops).ToList();
+            if (sources.Count == 0) continue;
+            var source = sources[0];
+            var target = _bases.Where(b => b.Owner != faction)
+                .OrderBy(b => b.Troops + Vector2.Distance(b.Position, source.Position) * .025f)
+                .FirstOrDefault();
+            if (target != null) Send(source, target, (int)(source.Troops * .48f));
+        }
+    }
+
     private void HandleTouch()
     {
-        var touch = Microsoft.Xna.Framework.Input.Touch.TouchPanel.GetState();
-        if (touch.Count == 0 || touch[0].State != Microsoft.Xna.Framework.Input.Touch.TouchLocationState.Pressed) return;
-        Vector2 p = touch[0].Position;
-        var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, p)).FirstOrDefault(b => Vector2.DistanceSquared(b.Position, p) < 48 * 48);
-        if (hit == null) return;
-        if (_selected == null)
+        var touches = TouchPanel.GetState();
+        foreach (var touch in touches)
         {
-            if (hit.Owner == 0) _selected = hit;
-        }
-        else
-        {
-            if (hit != _selected)
+            if (touch.State != TouchLocationState.Pressed) continue;
+            Vector2 p = touch.Position;
+            var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, p))
+                .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, p) < 52 * 52);
+
+            if (hit == null)
             {
-                var sources = _bases.Where(b => b.Owner == 0 && (b == _selected || Vector2.DistanceSquared(b.Position, _selected.Position) < 1)).ToList();
-                foreach (var source in sources)
-                    if (source.Troops > 1) Send(source, hit, source.Troops * 2 / 3);
+                _selected.Clear();
+                continue;
             }
-            _selected = null;
+
+            if (hit.Owner == 0)
+            {
+                if (!_selected.Add(hit)) _selected.Remove(hit);
+            }
+            else if (_selected.Count > 0)
+            {
+                // Every selected friendly base launches at the same destination.
+                foreach (var source in _selected.ToArray())
+                    if (source.Owner == 0 && source.Troops >= 2)
+                        Send(source, hit, Math.Max(1, (int)(source.Troops * .68f)));
+                _selected.Clear();
+            }
         }
     }
 
     private void Send(BaseNode from, BaseNode to, int amount)
     {
-        amount = Math.Clamp(amount, 1, Math.Max(1, from.Troops - 1));
+        amount = Math.Clamp(amount, 1, Math.Max(1, (int)from.Troops - 1));
         from.Troops -= amount;
         _armies.Add(new Army(from.Position, to, from.Owner, amount));
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(new Color(12, 20, 34));
-        _batch.Begin();
-        // Subtle tactical grid
-        for (int x = 0; x < 1280; x += 48) DrawRect(new Rectangle(x, 0, 1, 720), new Color(28, 43, 61));
-        for (int y = 0; y < 720; y += 48) DrawRect(new Rectangle(0, y, 1280, 1), new Color(28, 43, 61));
+        GraphicsDevice.Clear(new Color(8, 17, 29));
+        _batch.Begin(samplerState: SamplerState.PointClamp);
+
+        // Tactical map: soft region circles, fine grid and connecting route lines.
+        for (int x = 0; x < 1280; x += 40)
+            DrawRect(new Rectangle(x, 0, 1, 720), new Color(24, 42, 58, 120));
+        for (int y = 0; y < 720; y += 40)
+            DrawRect(new Rectangle(0, y, 1280, 1), new Color(24, 42, 58, 120));
+
+        for (int i = 0; i < _bases.Count; i++)
+        {
+            var a = _bases[i];
+            var nearest = _bases.Where(b => b != a)
+                .OrderBy(b => Vector2.DistanceSquared(a.Position, b.Position)).Take(2);
+            foreach (var b in nearest)
+                DrawLine(a.Position, b.Position, new Color(48, 73, 91, 75), 2);
+        }
 
         foreach (var army in _armies)
-            DrawCircle(army.Position, 7, Factions[Math.Max(0, army.Owner)]);
+        {
+            Color c = Factions[Math.Clamp(army.Owner, 0, Factions.Length - 1)];
+            DrawCircle(army.Position, 11, new Color(255, 255, 255, 35));
+            DrawCircle(army.Position, 7, c);
+            DrawNumber(army.Position + new Vector2(10, -15), army.Count, Color.White, .8f);
+        }
 
         foreach (var b in _bases)
         {
-            DrawCircle(b.Position, 38, new Color(3, 8, 16, 150));
-            DrawCircle(b.Position, 31, b.Owner < 0 ? new Color(105, 119, 137) : Factions[b.Owner]);
-            DrawCircle(b.Position, 23, new Color(18, 29, 45));
-            // troop count shown as a simple visual bar to keep the first build asset-free
-            float ratio = Math.Clamp(b.Troops / 100f, .08f, 1f);
-            DrawRect(new Rectangle((int)b.Position.X - 17, (int)b.Position.Y + 43, 34, 5), new Color(35, 45, 58));
-            DrawRect(new Rectangle((int)b.Position.X - 17, (int)b.Position.Y + 43, (int)(34 * ratio), 5), Color.White);
-            if (b == _selected) DrawRing(b.Position, 43, Color.White);
+            Color faction = b.Owner < 0 ? new Color(112, 128, 145) : Factions[Math.Clamp(b.Owner, 0, 3)];
+            DrawCircle(b.Position + new Vector2(0, 5), 38, new Color(0, 0, 0, 110));
+            DrawCircle(b.Position, 34, new Color((byte)(faction.R * .45f), (byte)(faction.G * .45f), (byte)(faction.B * .45f)));
+            DrawCircle(b.Position, 28, faction);
+            DrawCircle(b.Position, 21, new Color(13, 26, 42));
+            if (_selected.Contains(b))
+            {
+                DrawRing(b.Position, 43, Color.White, 3);
+                DrawRing(b.Position, 48, new Color(75, 190, 255), 2);
+            }
+            DrawNumber(b.Position + new Vector2(-12, -7), (int)b.Troops, Color.White, 1.15f);
+            DrawRect(new Rectangle((int)b.Position.X - 20, (int)b.Position.Y + 43, 40, 5), new Color(31, 46, 62));
+            DrawRect(new Rectangle((int)b.Position.X - 20, (int)b.Position.Y + 43,
+                (int)(40 * Math.Clamp(b.Troops / 120f, .04f, 1f)), 5), Color.White);
         }
 
-        // Header and level indicator
-        DrawRect(new Rectangle(24, 22, 260, 48), new Color(22, 36, 54));
-        DrawRect(new Rectangle(36, 36, 18, 18), Factions[0]);
-        DrawRect(new Rectangle(64, 34, 190, 5), new Color(92, 110, 130));
-        DrawRect(new Rectangle(64, 46, Math.Min(190, _level * 8), 5), Color.White);
-        DrawRect(new Rectangle(1010, 22, 240, 48), new Color(22, 36, 54));
-        DrawRect(new Rectangle(1024, 36, 18, 18), Factions[1]);
+        // Top status panels and bottom control hint.
+        DrawPanel(new Rectangle(22, 18, 250, 66));
+        DrawNumber(new Vector2(42, 34), _level, Color.White, 2f);
+        DrawTextBars(new Vector2(82, 35), "LEVEL", new Color(160, 185, 205), 1f);
+        DrawPanel(new Rectangle(1005, 18, 250, 66));
+        int owned = _bases.Count(b => b.Owner == 0);
+        DrawNumber(new Vector2(1025, 34), owned, Factions[0], 1.8f);
+        DrawTextBars(new Vector2(1070, 35), "BASES", new Color(160, 185, 205), 1f);
+        DrawPanel(new Rectangle(22, 635, 560, 58));
+        DrawTextBars(new Vector2(42, 655), "TAP FRIENDLY BASES TO SELECT  /  TAP TARGET TO ATTACK", Color.White, .8f);
+
+        if (_campaignBanner > 0)
+        {
+            DrawPanel(new Rectangle(490, 18, 300, 56));
+            DrawTextBars(new Vector2(520, 38), "CAMPAIGN  " + _level.ToString(), Color.White, 1.1f);
+        }
+        if (_defeat)
+        {
+            DrawPanel(new Rectangle(390, 290, 500, 120));
+            DrawTextBars(new Vector2(535, 320), "DEFEAT", new Color(255, 110, 110), 2f);
+            DrawTextBars(new Vector2(440, 370), "PRESS BACK TO RESTART", Color.White, 1f);
+        }
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    private void DrawPanel(Rectangle r)
+    {
+        DrawRect(r, new Color(17, 34, 51, 235));
+        DrawRect(new Rectangle(r.X, r.Y, r.Width, 2), new Color(62, 105, 137));
+        DrawRect(new Rectangle(r.X, r.Bottom - 2, r.Width, 2), new Color(8, 19, 31));
+    }
+
+    private void DrawLine(Vector2 a, Vector2 b, Color color, int thickness)
+    {
+        Vector2 d = b - a;
+        float length = d.Length();
+        if (length < 1) return;
+        float angle = (float)Math.Atan2(d.Y, d.X);
+        _batch.Draw(_pixel, a, null, color, angle, Vector2.Zero, new Vector2(length, thickness), SpriteEffects.None, 0);
     }
 
     private void DrawRect(Rectangle rect, Color color) => _batch.Draw(_pixel, rect, color);
@@ -183,16 +311,80 @@ public sealed class Game1 : Game
         for (int y = -radius; y <= radius; y += 2)
         {
             int half = (int)Math.Sqrt(radius * radius - y * y);
-            DrawRect(new Rectangle((int)center.X - half, (int)center.Y + y, half * 2, 2), color);
+            DrawRect(new Rectangle((int)center.X - half, (int)center.Y + y, Math.Max(1, half * 2), 2), color);
         }
     }
 
-    private void DrawRing(Vector2 center, int radius, Color color)
+    private void DrawRing(Vector2 center, int radius, Color color, int thickness)
     {
-        for (int angle = 0; angle < 360; angle += 5)
+        for (int angle = 0; angle < 360; angle += 4)
         {
             double a = Math.PI * angle / 180;
-            DrawRect(new Rectangle((int)(center.X + Math.Cos(a) * radius), (int)(center.Y + Math.Sin(a) * radius), 3, 3), color);
+            DrawRect(new Rectangle((int)(center.X + Math.Cos(a) * radius),
+                (int)(center.Y + Math.Sin(a) * radius), thickness, thickness), color);
+        }
+    }
+
+    // Compact built-in 3x5 bitmap digits/letters; no external font assets required.
+    private static readonly string[] Glyphs =
+    {
+        "111101101101111","010110010010111","111001111100111","111001111001111",
+        "101101111001001","111100111001111","111100111101111","111001001001001",
+        "111101111101111","111101111001111"
+    };
+
+    private void DrawNumber(Vector2 p, int value, Color color, float scale)
+    {
+        string s = Math.Max(0, value).ToString();
+        float x = p.X;
+        foreach (char ch in s)
+        {
+            string bits = Glyphs[ch - '0'];
+            for (int i = 0; i < 15; i++)
+                if (bits[i] == '1')
+                    DrawRect(new Rectangle((int)(x + (i % 3) * 3 * scale),
+                        (int)(p.Y + (i / 3) * 3 * scale), Math.Max(1, (int)(2.5f * scale)),
+                        Math.Max(1, (int)(2.5f * scale)), color);
+            x += 12 * scale;
+        }
+    }
+
+    private void DrawTextBars(Vector2 p, string text, Color color, float scale)
+    {
+        // Tiny legible uppercase 3x5 font for HUD labels.
+        foreach (char ch in text.ToUpperInvariant())
+        {
+            string[] rows = ch switch
+            {
+                'A' => new[] { "010","101","111","101","101" },
+                'B' => new[] { "110","101","110","101","110" },
+                'C' => new[] { "011","100","100","100","011" },
+                'D' => new[] { "110","101","101","101","110" },
+                'E' => new[] { "111","100","110","100","111" },
+                'F' => new[] { "111","100","110","100","100" },
+                'G' => new[] { "011","100","101","101","011" },
+                'H' => new[] { "101","101","111","101","101" },
+                'I' => new[] { "111","010","010","010","111" },
+                'L' => new[] { "100","100","100","100","111" },
+                'M' => new[] { "101","111","111","101","101" },
+                'N' => new[] { "101","111","111","111","101" },
+                'O' => new[] { "111","101","101","101","111" },
+                'P' => new[] { "110","101","110","100","100" },
+                'R' => new[] { "110","101","110","101","101" },
+                'S' => new[] { "011","100","010","001","110" },
+                'T' => new[] { "111","010","010","010","010" },
+                'U' => new[] { "101","101","101","101","111" },
+                'V' => new[] { "101","101","101","101","010" },
+                '/' => new[] { "001","001","010","100","100" },
+                _ => new[] { "000","000","000","000","000" }
+            };
+            for (int y = 0; y < 5; y++)
+                for (int x = 0; x < 3; x++)
+                    if (rows[y][x] == '1')
+                        DrawRect(new Rectangle((int)(p.X + x * 3 * scale),
+                            (int)(p.Y + y * 3 * scale), Math.Max(1, (int)(2 * scale)),
+                            Math.Max(1, (int)(2 * scale))), color);
+            p.X += (ch == ' ' ? 6 : 12) * scale;
         }
     }
 
@@ -203,8 +395,10 @@ public sealed class Game1 : Game
     {
         public Vector2 Position { get; }
         public int Owner { get; set; }
-        public int Troops { get; set; }
-        public BaseNode(Vector2 position, int owner, int troops) { Position = position; Owner = owner; Troops = troops; }
+        public float Troops { get; set; }
+        public float Production { get; }
+        public BaseNode(Vector2 position, int owner, float troops, float production)
+        { Position = position; Owner = owner; Troops = troops; Production = production; }
     }
 
     private sealed class Army
@@ -213,6 +407,7 @@ public sealed class Game1 : Game
         public BaseNode Target { get; }
         public int Owner { get; }
         public int Count { get; }
-        public Army(Vector2 position, BaseNode target, int owner, int count) { Position = position; Target = target; Owner = owner; Count = count; }
+        public Army(Vector2 position, BaseNode target, int owner, int count)
+        { Position = position; Target = target; Owner = owner; Count = count; }
     }
 }
