@@ -30,6 +30,8 @@ public sealed class Game1 : Game
     private Texture2D? _welcomeLineTexture;
     private Texture2D? _titleTexture;
     private Texture2D? _brandTexture;
+    private bool _showSettings;
+    private readonly Dictionary<string, Texture2D> _hudTextCache = new();
 
     private static readonly Color[] Factions =
     {
@@ -50,6 +52,7 @@ public sealed class Game1 : Game
     protected override void Initialize()
     {
         _graphics.ApplyChanges();
+        GameLanguage.Load();
         TouchPanel.EnabledGestures = GestureType.None;
         CreateLevel(_level);
         base.Initialize();
@@ -204,6 +207,17 @@ public sealed class Game1 : Game
         {
             if (touch.State != TouchLocationState.Pressed) continue;
             Vector2 p = touch.Position;
+            if (p.Y < 95 && p.X >= 490 && p.X <= 720) { _showSettings = !_showSettings; continue; }
+            if (_showSettings)
+            {
+                if (p.X >= 280 && p.X <= 1000 && p.Y >= 155 && p.Y < 595)
+                {
+                    int languageIndex = Math.Clamp((int)((p.Y - 165) / 42), 0, GameLanguage.Languages.Length - 1);
+                    GameLanguage.Set(GameLanguage.Languages[languageIndex].Code);
+                }
+                _showSettings = false;
+                continue;
+            }
             // Bottom-right controls: upgrade economy or transfer troops between owned bases.
             if (p.Y >= 620 && p.X >= 940)
             {
@@ -311,32 +325,36 @@ public sealed class Game1 : Game
         // Top status panels and bottom control hint.
         DrawPanel(new Rectangle(22, 18, 250, 66));
         DrawNumber(new Vector2(42, 34), _level, Color.White, 2f);
-        DrawTextBars(new Vector2(82, 35), "LEVEL", new Color(160, 185, 205), 1f);
+        DrawTextBars(new Vector2(82, 35), GameLanguage.Get("level"), new Color(160, 185, 205), 1f);
+        DrawPanel(new Rectangle(490, 18, 220, 66));
+        DrawTextBars(new Vector2(525, 40), GameLanguage.Get("settings"), Color.White, .95f);
         DrawPanel(new Rectangle(735, 18, 235, 66));
         DrawNumber(new Vector2(755, 34), (int)_energy, new Color(255, 204, 93), 1.7f);
-        DrawTextBars(new Vector2(815, 35), "GOLD", new Color(160, 185, 205), 1f);
+        DrawTextBars(new Vector2(815, 35), GameLanguage.Get("gold"), new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(1005, 18, 250, 66));
         int owned = _bases.Count(b => b.Owner == 0);
         DrawNumber(new Vector2(1025, 34), owned, Factions[0], 1.8f);
-        DrawTextBars(new Vector2(1070, 35), "BASES", new Color(160, 185, 205), 1f);
+        DrawTextBars(new Vector2(1070, 35), GameLanguage.Get("bases"), new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(22, 635, 560, 58));
-        DrawTextBars(new Vector2(42, 655), "TAP FRIENDLY BASES TO SELECT  /  TAP TARGET TO ATTACK", Color.White, .8f);
+        DrawTextBars(new Vector2(42, 655), GameLanguage.Get("attack_hint"), Color.White, .8f);
         DrawPanel(new Rectangle(620, 635, 300, 58));
-        DrawTextBars(new Vector2(650, 655), "TRANSFER", _transferMode ? new Color(255, 211, 100) : Color.White, 1f);
+        DrawTextBars(new Vector2(650, 655), GameLanguage.Get("transfer"), _transferMode ? new Color(255, 211, 100) : Color.White, 1f);
         DrawPanel(new Rectangle(940, 635, 315, 58));
-        DrawTextBars(new Vector2(970, 655), "UPGRADE  COST", Color.White, .9f);
+        DrawTextBars(new Vector2(970, 655), GameLanguage.Get("upgrade_cost"), Color.White, .9f);
         DrawNumber(new Vector2(1150, 652), 40 * _upgradeLevel, new Color(255, 204, 93), .9f);
+
+        if (_showSettings) DrawSettingsPanel();
 
         if (_campaignBanner > 0)
         {
             DrawPanel(new Rectangle(490, 18, 300, 56));
-            DrawTextBars(new Vector2(520, 38), "CAMPAIGN  " + _level.ToString(), Color.White, 1.1f);
+            DrawTextBars(new Vector2(520, 38), GameLanguage.Get("campaign") + "  " + _level.ToString(), Color.White, 1.1f);
         }
         if (_defeat)
         {
             DrawPanel(new Rectangle(390, 290, 500, 120));
-            DrawTextBars(new Vector2(535, 320), "DEFEAT", new Color(255, 110, 110), 2f);
-            DrawTextBars(new Vector2(440, 370), "PRESS BACK TO RESTART", Color.White, 1f);
+            DrawTextBars(new Vector2(535, 320), GameLanguage.Get("defeat"), new Color(255, 110, 110), 2f);
+            DrawTextBars(new Vector2(440, 370), GameLanguage.Get("restart"), Color.White, 1f);
         }
         _batch.End();
         base.Draw(gameTime);
@@ -486,42 +504,56 @@ public sealed class Game1 : Game
         }
     }
 
+    private Texture2D CreateHudTextTexture(string text)
+    {
+        int width = Math.Clamp(text.Length * 30 + 24, 80, 1100);
+        const int height = 54;
+        using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888);
+        using (var canvas = new Android.Graphics.Canvas(bitmap))
+        using (var paint = new Android.Graphics.Paint(Android.Graphics.PaintFlags.AntiAlias))
+        {
+            paint.Color = Android.Graphics.Color.White;
+            paint.TextSize = 34;
+            paint.TextAlign = Android.Graphics.Paint.Align.Left;
+            paint.Typeface = Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold);
+            canvas.DrawText(text, 4, 40, paint);
+        }
+        var argb = new int[width * height];
+        bitmap.GetPixels(argb, 0, width, 0, 0, width, height);
+        var pixels = new Color[argb.Length];
+        for (int i = 0; i < argb.Length; i++)
+        {
+            int value = argb[i];
+            pixels[i] = new Color((byte)((value >> 16) & 255), (byte)((value >> 8) & 255),
+                (byte)(value & 255), (byte)((uint)value >> 24));
+        }
+        var texture = new Texture2D(GraphicsDevice, width, height);
+        texture.SetData(pixels);
+        return texture;
+    }
+
     private void DrawTextBars(Vector2 p, string text, Color color, float scale)
     {
-        // Tiny legible uppercase 3x5 font for HUD labels.
-        foreach (char ch in text.ToUpperInvariant())
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (!_hudTextCache.TryGetValue(text, out var texture))
         {
-            string[] rows = ch switch
-            {
-                'A' => new[] { "010","101","111","101","101" },
-                'B' => new[] { "110","101","110","101","110" },
-                'C' => new[] { "011","100","100","100","011" },
-                'D' => new[] { "110","101","101","101","110" },
-                'E' => new[] { "111","100","110","100","111" },
-                'F' => new[] { "111","100","110","100","100" },
-                'G' => new[] { "011","100","101","101","011" },
-                'H' => new[] { "101","101","111","101","101" },
-                'I' => new[] { "111","010","010","010","111" },
-                'L' => new[] { "100","100","100","100","111" },
-                'M' => new[] { "101","111","111","101","101" },
-                'N' => new[] { "101","111","111","111","101" },
-                'O' => new[] { "111","101","101","101","111" },
-                'P' => new[] { "110","101","110","100","100" },
-                'R' => new[] { "110","101","110","101","101" },
-                'S' => new[] { "011","100","010","001","110" },
-                'T' => new[] { "111","010","010","010","010" },
-                'U' => new[] { "101","101","101","101","111" },
-                'V' => new[] { "101","101","101","101","010" },
-                '/' => new[] { "001","001","010","100","100" },
-                _ => new[] { "000","000","000","000","000" }
-            };
-            for (int y = 0; y < 5; y++)
-                for (int x = 0; x < 3; x++)
-                    if (rows[y][x] == '1')
-                        DrawRect(new Rectangle((int)(p.X + x * 3 * scale),
-                            (int)(p.Y + y * 3 * scale), Math.Max(1, (int)(2 * scale)),
-                            Math.Max(1, (int)(2 * scale))), color);
-            p.X += (ch == ' ' ? 6 : 12) * scale;
+            texture = CreateHudTextTexture(text);
+            _hudTextCache[text] = texture;
+        }
+        _batch.Draw(texture, p, null, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+    }
+
+    private void DrawSettingsPanel()
+    {
+        DrawPanel(new Rectangle(280, 125, 720, 480));
+        DrawTextBars(new Vector2(330, 145), GameLanguage.Get("language"), Color.White, 1.15f);
+        for (int i = 0; i < GameLanguage.Languages.Length; i++)
+        {
+            var language = GameLanguage.Languages[i];
+            bool active = language.Code == GameLanguage.Current;
+            DrawPanel(new Rectangle(320, 190 + i * 42, 640, 38));
+            DrawTextBars(new Vector2(345, 193 + i * 42),
+                (active ? "✓  " : "") + language.NativeName, active ? new Color(255, 211, 100) : Color.White, .9f);
         }
     }
 
