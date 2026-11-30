@@ -30,12 +30,12 @@ jobs:
         run: dotnet restore jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj
 
       - name: Build Android APK
-        run: dotnet publish jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj --configuration Debug --framework net8.0-android --property:AndroidPackageFormat=apk --output ./artifacts
+        run: dotnet publish jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj --configuration Release --framework net8.0-android --property:AndroidPackageFormat=apk --output ./artifacts/release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JAHONGIR-Android-APK
-          path: artifacts/*.apk
+          name: JAHONGIR-Release-APK
+          path: artifacts/release/*.apk
           if-no-files-found: error
           retention-days: 14
