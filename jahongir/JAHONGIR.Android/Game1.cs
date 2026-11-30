@@ -81,6 +81,7 @@ public sealed class Game1 : Game
     {
         _bases.Clear();
         _armies.Clear();
+        _impacts.Clear();
         _selected.Clear();
         _defeat = false;
         _transferMode = false;
@@ -536,9 +537,12 @@ public sealed class Game1 : Game
 
     private void DrawPanel(Rectangle r)
     {
-        DrawRect(r, new Color(17, 34, 51, 235));
-        DrawRect(new Rectangle(r.X, r.Y, r.Width, 2), new Color(62, 105, 137));
-        DrawRect(new Rectangle(r.X, r.Bottom - 2, r.Width, 2), new Color(8, 19, 31));
+        DrawRect(new Rectangle(r.X + 4, r.Y + 5, r.Width, r.Height), new Color(0, 0, 0, 105));
+        DrawRect(r, new Color(13, 27, 42, 242));
+        DrawRect(new Rectangle(r.X, r.Y, r.Width, 2), new Color(83, 121, 148));
+        DrawRect(new Rectangle(r.X + 2, r.Y + 3, r.Width - 4, 1), new Color(35, 61, 80));
+        DrawRect(new Rectangle(r.X, r.Bottom - 2, r.Width, 2), new Color(5, 13, 23));
+        DrawRect(new Rectangle(r.X, r.Y, 3, r.Height), new Color(43, 94, 126));
     }
 
     private void DrawLine(Vector2 a, Vector2 b, Color color, int thickness)
