@@ -32,6 +32,10 @@ public sealed class Game1 : Game
     private Texture2D? _brandTexture;
     private bool _showSettings;
     private readonly Dictionary<string, Texture2D> _hudTextCache = new();
+    private const float WorldWidth = 1920f;
+    private const float WorldHeight = 1080f;
+    private float _cameraZoom = 1f;
+    private Vector2 _cameraOffset = new(-320f, -180f);
 
     private static readonly Color[] Factions =
     {
@@ -53,7 +57,7 @@ public sealed class Game1 : Game
     {
         _graphics.ApplyChanges();
         GameLanguage.Load();
-        TouchPanel.EnabledGestures = GestureType.None;
+        TouchPanel.EnabledGestures = GestureType.FreeDrag;
         CreateLevel(_level);
         base.Initialize();
     }
@@ -87,9 +91,9 @@ public sealed class Game1 : Game
             Vector2 p = Vector2.Zero;
             for (int attempt = 0; attempt < 90; attempt++)
             {
-                p = new Vector2(92 + (float)_random.NextDouble() * 1096,
-                               112 + (float)_random.NextDouble() * 500);
-                if (points.All(old => Vector2.DistanceSquared(old, p) > 58 * 58)) break;
+                p = new Vector2(110 + (float)_random.NextDouble() * 1700,
+                               110 + (float)_random.NextDouble() * 860);
+                if (points.All(old => Vector2.DistanceSquared(old, p) > 88 * 88)) break;
             }
             points.Add(p);
         }
@@ -200,13 +204,44 @@ public sealed class Game1 : Game
         }
     }
 
+    private void SetCameraZoom(float zoom)
+    {
+        Vector2 screenCenter = new(640f, 360f);
+        Vector2 worldCenter = (screenCenter - _cameraOffset) / _cameraZoom;
+        _cameraZoom = Math.Clamp(zoom, .65f, 1.8f);
+        _cameraOffset = screenCenter - worldCenter * _cameraZoom;
+        ClampCamera();
+    }
+
+    private void ClampCamera()
+    {
+        float minX = 1280f - WorldWidth * _cameraZoom;
+        float minY = 720f - WorldHeight * _cameraZoom;
+        _cameraOffset.X = minX > 0 ? minX * .5f : Math.Clamp(_cameraOffset.X, minX, 0f);
+        _cameraOffset.Y = minY > 0 ? minY * .5f : Math.Clamp(_cameraOffset.Y, minY, 0f);
+    }
+
     private void HandleTouch()
     {
+        while (TouchPanel.IsGestureAvailable)
+        {
+            var gesture = TouchPanel.ReadGesture();
+            if (gesture.GestureType == GestureType.FreeDrag)
+            {
+                _cameraOffset += gesture.Delta;
+                ClampCamera();
+            }
+        }
         var touches = TouchPanel.GetState();
         foreach (var touch in touches)
         {
             if (touch.State != TouchLocationState.Pressed) continue;
             Vector2 p = touch.Position;
+            if (p.Y >= 95 && p.Y <= 145 && p.X >= 1110)
+            {
+                SetCameraZoom(_cameraZoom + (p.X >= 1180 ? .15f : -.15f));
+                continue;
+            }
             if (p.Y < 95 && p.X >= 490 && p.X <= 720) { _showSettings = !_showSettings; continue; }
             if (_showSettings)
             {
@@ -232,8 +267,9 @@ public sealed class Game1 : Game
                 _transferMode = _selected.Count > 0;
                 continue;
             }
-            var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, p))
-                .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, p) < 52 * 52);
+            Vector2 worldPoint = (p - _cameraOffset) / _cameraZoom;
+            var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, worldPoint))
+                .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, worldPoint) < (52 / _cameraZoom) * (52 / _cameraZoom));
 
             if (hit == null)
             {
@@ -279,13 +315,14 @@ public sealed class Game1 : Game
         }
 
         GraphicsDevice.Clear(new Color(8, 17, 29));
-        _batch.Begin(samplerState: SamplerState.LinearClamp);
+        _batch.Begin(samplerState: SamplerState.LinearClamp,
+            transformMatrix: Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0));
 
-        // Tactical map: soft region circles, fine grid and connecting route lines.
-        for (int x = 0; x < 1280; x += 40)
-            DrawRect(new Rectangle(x, 0, 1, 720), new Color(24, 42, 58, 120));
-        for (int y = 0; y < 720; y += 40)
-            DrawRect(new Rectangle(0, y, 1280, 1), new Color(24, 42, 58, 120));
+        // Large tactical field: clean background, fine grid and connected base routes.
+        for (int x = 0; x < (int)WorldWidth; x += 40)
+            DrawRect(new Rectangle(x, 0, 1, (int)WorldHeight), new Color(24, 42, 58, 120));
+        for (int y = 0; y < (int)WorldHeight; y += 40)
+            DrawRect(new Rectangle(0, y, (int)WorldWidth, 1), new Color(24, 42, 58, 120));
 
         for (int i = 0; i < _bases.Count; i++)
         {
@@ -322,6 +359,10 @@ public sealed class Game1 : Game
                 (int)(40 * Math.Clamp(b.Troops / 120f, .04f, 1f)), 5), Color.White);
         }
 
+        _batch.End();
+        _batch.Begin(samplerState: SamplerState.LinearClamp);
+
+        // Fixed HUD stays sharp and readable while the battlefield zooms and pans.
         // Top status panels and bottom control hint.
         DrawPanel(new Rectangle(22, 18, 250, 66));
         DrawNumber(new Vector2(42, 34), _level, Color.White, 2f);
@@ -333,6 +374,8 @@ public sealed class Game1 : Game
         DrawTextBars(new Vector2(815, 35), GameLanguage.Get("gold"), new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(1005, 18, 250, 66));
         int owned = _bases.Count(b => b.Owner == 0);
+        DrawPanel(new Rectangle(1110, 100, 145, 42));
+        DrawTextBars(new Vector2(1123, 110), "ZOOM  -   +", Color.White, .72f);
         DrawNumber(new Vector2(1025, 34), owned, Factions[0], 1.8f);
         DrawTextBars(new Vector2(1070, 35), GameLanguage.Get("bases"), new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(22, 635, 560, 58));
@@ -515,7 +558,7 @@ public sealed class Game1 : Game
             paint.Color = Android.Graphics.Color.White;
             paint.TextSize = 34;
             paint.TextAlign = Android.Graphics.Paint.Align.Left;
-            paint.Typeface = Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold);
+            paint.SetTypeface(Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold));
             canvas.DrawText(text, 4, 40, paint);
         }
         var argb = new int[width * height];
