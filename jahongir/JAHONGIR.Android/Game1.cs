@@ -22,6 +22,9 @@ public sealed class Game1 : Game
     private float _campaignBanner = 3f;
     private bool _paused;
     private bool _defeat;
+    private bool _transferMode;
+    private float _energy = 120f;
+    private int _upgradeLevel = 1;
 
     private static readonly Color[] Factions =
     {
@@ -60,10 +63,12 @@ public sealed class Game1 : Game
         _armies.Clear();
         _selected.Clear();
         _defeat = false;
+        _transferMode = false;
+        _energy += 35f;
         _campaignBanner = 3f;
 
-        int count = Math.Min(10 + level * 2, 36);
-        int enemyCount = Math.Min(1 + level / 4, 3);
+        int count = Math.Min(48 + level * 3, 96);
+        int enemyCount = Math.Min(1 + level / 3, 3);
         var points = new List<Vector2>();
         // Keep bases separated so every level remains readable on a phone.
         for (int i = 0; i < count; i++)
@@ -73,12 +78,12 @@ public sealed class Game1 : Game
             {
                 p = new Vector2(92 + (float)_random.NextDouble() * 1096,
                                112 + (float)_random.NextDouble() * 500);
-                if (points.All(old => Vector2.DistanceSquared(old, p) > 82 * 82)) break;
+                if (points.All(old => Vector2.DistanceSquared(old, p) > 58 * 58)) break;
             }
             points.Add(p);
         }
 
-        int playerCount = Math.Min(3, Math.Max(2, 1 + level / 5));
+        int playerCount = Math.Min(5, Math.Max(3, 2 + level / 4));
         for (int i = 0; i < playerCount; i++)
             _bases.Add(new BaseNode(points[i], 0, 34 + level * 2 - i * 4, 1.25f));
         for (int e = 0; e < enemyCount; e++)
@@ -104,6 +109,7 @@ public sealed class Game1 : Game
 
         foreach (var b in _bases.Where(b => b.Owner >= 0))
             b.Troops = Math.Min(999, b.Troops + b.Production * dt);
+        _energy += _bases.Count(b => b.Owner == 0) * .42f * dt;
 
         UpdateArmies(dt);
         UpdateOpponents(dt);
@@ -170,7 +176,7 @@ public sealed class Game1 : Game
             if (sources.Count == 0) continue;
             var source = sources[0];
             var target = _bases.Where(b => b.Owner != faction)
-                .OrderBy(b => b.Troops + Vector2.Distance(b.Position, source.Position) * .025f)
+                .OrderBy(b => (b.Owner == -1 ? -12f : 0f) + b.Troops + Vector2.Distance(b.Position, source.Position) * .018f)
                 .FirstOrDefault();
             if (target != null) Send(source, target, (int)(source.Troops * .48f));
         }
@@ -183,6 +189,20 @@ public sealed class Game1 : Game
         {
             if (touch.State != TouchLocationState.Pressed) continue;
             Vector2 p = touch.Position;
+            // Bottom-right controls: upgrade economy or transfer troops between owned bases.
+            if (p.Y >= 620 && p.X >= 940)
+            {
+                int cost = 40 * _upgradeLevel;
+                if (_energy < cost) { _campaignBanner = 1.2f; continue; }
+                _energy -= cost; _upgradeLevel++;
+                foreach (var ownedBase in _bases.Where(b => b.Owner == 0)) ownedBase.Production += .22f;
+                continue;
+            }
+            if (p.Y >= 620 && p.X >= 620 && p.X < 940)
+            {
+                _transferMode = _selected.Count > 0;
+                continue;
+            }
             var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, p))
                 .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, p) < 52 * 52);
 
@@ -192,7 +212,13 @@ public sealed class Game1 : Game
                 continue;
             }
 
-            if (hit.Owner == 0)
+            if (hit.Owner == 0 && _transferMode && _selected.Count > 0 && !_selected.Contains(hit))
+            {
+                foreach (var source in _selected.ToArray())
+                    if (source.Owner == 0 && source.Troops >= 2) Send(source, hit, Math.Max(1, (int)(source.Troops * .45f)));
+                _selected.Clear(); _transferMode = false;
+            }
+            else if (hit.Owner == 0)
             {
                 if (!_selected.Add(hit)) _selected.Remove(hit);
             }
@@ -264,12 +290,20 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(22, 18, 250, 66));
         DrawNumber(new Vector2(42, 34), _level, Color.White, 2f);
         DrawTextBars(new Vector2(82, 35), "LEVEL", new Color(160, 185, 205), 1f);
+        DrawPanel(new Rectangle(735, 18, 235, 66));
+        DrawNumber(new Vector2(755, 34), (int)_energy, new Color(255, 204, 93), 1.7f);
+        DrawTextBars(new Vector2(815, 35), "GOLD", new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(1005, 18, 250, 66));
         int owned = _bases.Count(b => b.Owner == 0);
         DrawNumber(new Vector2(1025, 34), owned, Factions[0], 1.8f);
         DrawTextBars(new Vector2(1070, 35), "BASES", new Color(160, 185, 205), 1f);
         DrawPanel(new Rectangle(22, 635, 560, 58));
         DrawTextBars(new Vector2(42, 655), "TAP FRIENDLY BASES TO SELECT  /  TAP TARGET TO ATTACK", Color.White, .8f);
+        DrawPanel(new Rectangle(620, 635, 300, 58));
+        DrawTextBars(new Vector2(650, 655), "TRANSFER", _transferMode ? new Color(255, 211, 100) : Color.White, 1f);
+        DrawPanel(new Rectangle(940, 635, 315, 58));
+        DrawTextBars(new Vector2(970, 655), "UPGRADE  COST", Color.White, .9f);
+        DrawNumber(new Vector2(1150, 652), 40 * _upgradeLevel, new Color(255, 204, 93), .9f);
 
         if (_campaignBanner > 0)
         {
