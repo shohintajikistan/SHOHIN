@@ -23,6 +23,12 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Install Wine for MonoGame shader compiler
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y wine wine32
+
       - name: Restore MonoGame content builder
         run: dotnet tool restore
 
@@ -34,14 +40,6 @@ jobs:
 
       - name: Build Android APK
         run: dotnet publish jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj --configuration Release --framework net8.0-android --property:AndroidPackageFormat=apk --output ./artifacts/release
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: JAHONGIR-Release-APK
-          path: artifacts/release/*.apk
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Publish direct APK download
         uses: softprops/action-gh-release@v2
