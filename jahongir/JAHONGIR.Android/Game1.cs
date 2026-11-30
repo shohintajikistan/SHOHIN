@@ -279,7 +279,7 @@ public sealed class Game1 : Game
         }
 
         GraphicsDevice.Clear(new Color(8, 17, 29));
-        _batch.Begin(samplerState: SamplerState.PointClamp);
+        _batch.Begin(samplerState: SamplerState.LinearClamp);
 
         // Tactical map: soft region circles, fine grid and connecting route lines.
         for (int x = 0; x < 1280; x += 40)
@@ -369,7 +369,7 @@ public sealed class Game1 : Game
             paint.Color = Android.Graphics.Color.White;
             paint.TextSize = textSize;
             paint.TextAlign = Android.Graphics.Paint.Align.Center;
-            paint.Typeface = Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold);
+            paint.SetTypeface(Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold));
             canvas.DrawText(text, width / 2f, height * .72f, paint);
         }
 
@@ -425,17 +425,17 @@ public sealed class Game1 : Game
 
         if (_welcomeLineTexture != null)
             _batch.Draw(_welcomeLineTexture, new Rectangle(100, 160, 1080, 110),
-                new Color(218, 235, 248, (byte)(255 * welcomeAlpha)));
+                new Color((byte)218, (byte)235, (byte)248, (byte)(255 * welcomeAlpha)));
         if (_titleTexture != null)
         {
             int w = (int)(1000 * pulse);
             int h = (int)(190 * pulse);
             _batch.Draw(_titleTexture, new Rectangle(640 - w / 2, 285 - h / 2, w, h),
-                new Color(255, 210, 112, (byte)(255 * titleAlpha)));
+                new Color((byte)255, (byte)210, (byte)112, (byte)(255 * titleAlpha)));
         }
         if (_brandTexture != null)
             _batch.Draw(_brandTexture, new Rectangle(190, 465, 900, 100),
-                new Color(195, 220, 238, (byte)(255 * brandAlpha)));
+                new Color((byte)195, (byte)220, (byte)238, (byte)(255 * brandAlpha)));
 
         float barWidth = 360 * Math.Clamp(_introTimer / 5.2f, 0f, 1f);
         DrawRect(new Rectangle(460, 610, 360, 4), new Color(42, 68, 88));
