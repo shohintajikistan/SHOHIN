@@ -20,6 +20,7 @@ public sealed class Game1 : Game
     private readonly List<ImpactEffect> _impacts = new();
     private readonly List<VisualParticle> _particles = new();
     private Texture2D? _glowTexture;
+    private Effect? _glowEffect;
     private float _visualTime;
     private bool _commandDragActive;
     private Vector2 _commandDragStart;
@@ -79,6 +80,15 @@ public sealed class Game1 : Game
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
         _glowTexture = CreateGlowTexture(64);
+        try
+        {
+            _glowEffect = Content.Load<Effect>("Shaders/Glow");
+        }
+        catch (ContentLoadException)
+        {
+            // Keep the additive texture glow as a safe fallback on devices where shader loading fails.
+            _glowEffect = null;
+        }
         _welcomeLineTexture = CreateAndroidTextTexture("Добро пожаловать в игру", 1080, 110, 54);
         _titleTexture = CreateAndroidTextTexture("JAHONGIR", 1000, 190, 146);
         _brandTexture = CreateAndroidTextTexture("ОТ SHOHIN TAJIKISTAN", 900, 100, 48);
@@ -421,7 +431,13 @@ public sealed class Game1 : Game
         var worldTransform = Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0);
         if (_glowTexture != null)
         {
-            _batch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: worldTransform);
+            if (_glowEffect != null)
+            {
+                _glowEffect.Parameters["Time"].SetValue(_visualTime);
+                _glowEffect.Parameters["GlowStrength"].SetValue(1.12f);
+            }
+            _batch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp,
+                effect: _glowEffect, transformMatrix: worldTransform);
             foreach (var b in _bases)
             {
                 Color faction = b.Owner < 0 ? new Color(90, 115, 140, 65) : Factions[Math.Clamp(b.Owner, 0, 3)];
