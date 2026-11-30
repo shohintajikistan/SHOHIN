@@ -17,6 +17,8 @@ public sealed class Game1 : Game
     private Texture2D _pixel = null!;
     private readonly List<BaseNode> _bases = new();
     private readonly List<Army> _armies = new();
+    private readonly List<ImpactEffect> _impacts = new();
+    private float _visualTime;
     private readonly HashSet<BaseNode> _selected = new();
     private readonly Random _random = new(2026);
     private int _level = 1;
@@ -130,7 +132,13 @@ public sealed class Game1 : Game
         }
         if (_paused) { base.Update(gameTime); return; }
 
+        _visualTime += dt;
         _campaignBanner = Math.Max(0, _campaignBanner - dt);
+        foreach (var impact in _impacts.ToArray())
+        {
+            impact.Age += dt;
+            if (impact.Age >= impact.Duration) _impacts.Remove(impact);
+        }
 
         foreach (var b in _bases.Where(b => b.Owner >= 0))
             b.Troops = Math.Min(999, b.Troops + b.Production * dt);
@@ -176,6 +184,7 @@ public sealed class Game1 : Game
             return;
         }
 
+        _impacts.Add(new ImpactEffect(target.Position, army.Owner));
         target.Troops -= army.Count;
         if (target.Troops < 0)
         {
@@ -388,31 +397,15 @@ public sealed class Game1 : Game
                 DrawLine(a.Position, b.Position, new Color(48, 73, 91, 75), 2);
         }
 
+        // Mobile mechanized columns: armored lead vehicle, escort units and moving exhaust trail.
         foreach (var army in _armies)
-        {
-            Color c = Factions[Math.Clamp(army.Owner, 0, Factions.Length - 1)];
-            DrawCircle(army.Position, 11, new Color(255, 255, 255, 35));
-            DrawCircle(army.Position, 7, c);
-            DrawNumber(army.Position + new Vector2(10, -15), army.Count, Color.White, .8f);
-        }
+            DrawArmyColumn(army);
 
         foreach (var b in _bases)
-        {
-            Color faction = b.Owner < 0 ? new Color(112, 128, 145) : Factions[Math.Clamp(b.Owner, 0, 3)];
-            DrawCircle(b.Position + new Vector2(0, 5), 38, new Color(0, 0, 0, 110));
-            DrawCircle(b.Position, 34, new Color((byte)(faction.R * .45f), (byte)(faction.G * .45f), (byte)(faction.B * .45f)));
-            DrawCircle(b.Position, 28, faction);
-            DrawCircle(b.Position, 21, new Color(13, 26, 42));
-            if (_selected.Contains(b))
-            {
-                DrawRing(b.Position, 43, Color.White, 3);
-                DrawRing(b.Position, 48, new Color(75, 190, 255), 2);
-            }
-            DrawNumber(b.Position + new Vector2(-12, -7), (int)b.Troops, Color.White, 1.15f);
-            DrawRect(new Rectangle((int)b.Position.X - 20, (int)b.Position.Y + 43, 40, 5), new Color(31, 46, 62));
-            DrawRect(new Rectangle((int)b.Position.X - 20, (int)b.Position.Y + 43,
-                (int)(40 * Math.Clamp(b.Troops / 120f, .04f, 1f)), 5), Color.White);
-        }
+            DrawMilitaryBase(b);
+
+        foreach (var impact in _impacts)
+            DrawImpact(impact);
 
         _batch.End();
         _batch.Begin(samplerState: SamplerState.LinearClamp);
@@ -577,6 +570,98 @@ public sealed class Game1 : Game
                 (int)(center.Y + Math.Sin(a) * radius), thickness, thickness), color);
         }
     }
+    // Industrial command-centre art built from layered metal plates and illuminated details.
+    private void DrawMilitaryBase(BaseNode b)
+    {
+        Color faction = b.Owner < 0 ? new Color(115, 132, 150) : Factions[Math.Clamp(b.Owner, 0, 3)];
+        Vector2 p = b.Position;
+        Color steel = new(79, 101, 120);
+        Color darkSteel = new(22, 36, 51);
+        DrawCircle(p + new Vector2(0, 8), 47, new Color(0, 0, 0, 125));
+        DrawRing(p, 43, new Color(8, 18, 29), 5);
+        DrawRing(p, 39, new Color(95, 119, 139), 3);
+        DrawCircle(p, 34, darkSteel);
+        DrawRing(p, 32, faction, 4);
+        // Four reinforced corner plates.
+        for (int i = 0; i < 4; i++)
+        {
+            float a = (float)(Math.PI * .25 + i * Math.PI * .5);
+            Vector2 q = p + new Vector2((float)Math.Cos(a) * 25, (float)Math.Sin(a) * 25);
+            DrawRect(new Rectangle((int)q.X - 7, (int)q.Y - 5, 14, 10), steel);
+            DrawRect(new Rectangle((int)q.X - 5, (int)q.Y - 4, 10, 2), new Color(175, 194, 207));
+        }
+        // Main bunker roof, command tower and illuminated windows.
+        DrawRect(new Rectangle((int)p.X - 19, (int)p.Y - 17, 38, 34), new Color(42, 59, 74));
+        DrawRect(new Rectangle((int)p.X - 15, (int)p.Y - 13, 30, 26), new Color(65, 84, 99));
+        DrawRect(new Rectangle((int)p.X - 10, (int)p.Y - 8, 20, 16), new Color(15, 29, 43));
+        DrawRect(new Rectangle((int)p.X - 7, (int)p.Y - 5, 14, 3), faction);
+        DrawRect(new Rectangle((int)p.X - 7, (int)p.Y + 2, 14, 3), new Color(111, 190, 218));
+        DrawLine(p + new Vector2(0, -17), p + new Vector2(0, -31), steel, 3);
+        DrawCircle(p + new Vector2(0, -33), 3, new Color(255, 83, 74));
+        DrawLine(p + new Vector2(-25, 0), p + new Vector2(-35, 0), steel, 4);
+        DrawLine(p + new Vector2(25, 0), p + new Vector2(35, 0), steel, 4);
+        // Pulsing faction beacon.
+        float pulse = .55f + .45f * (float)Math.Sin(_visualTime * 4 + p.X * .01f);
+        DrawCircle(p + new Vector2(0, -40), 3, new Color(255, (byte)(100 + 120 * pulse), 70));
+        if (_selected.Contains(b))
+        {
+            DrawRing(p, 50, Color.White, 3);
+            DrawRing(p, 55, new Color(75, 190, 255, 210), 2);
+        }
+        // Troop strength strip.
+        DrawRect(new Rectangle((int)p.X - 23, (int)p.Y + 48, 46, 6), new Color(7, 15, 25));
+        DrawRect(new Rectangle((int)p.X - 22, (int)p.Y + 49,
+            (int)(44 * Math.Clamp(b.Troops / 120f, .03f, 1f)), 4), faction);
+        DrawNumber(p + new Vector2(-12, -7), (int)b.Troops, Color.White, 1.15f);
+    }
+
+    private void DrawArmyColumn(Army army)
+    {
+        Color faction = Factions[Math.Clamp(army.Owner, 0, Factions.Length - 1)];
+        Vector2 direction = army.Target.Position - army.Position;
+        if (direction.LengthSquared() < .01f) direction = Vector2.UnitX;
+        direction.Normalize();
+        Vector2 side = new(-direction.Y, direction.X);
+        Vector2 rear = army.Position - direction * 14;
+        // Faint segmented movement trail.
+        for (int i = 1; i <= 3; i++)
+            DrawCircle(army.Position - direction * (i * 7), Math.Max(2, 5 - i), new Color(faction.R, faction.G, faction.B, (byte)(95 - i * 22)));
+        // Lead armoured carrier and two escort vehicles.
+        DrawVehicle(army.Position, direction, faction, 1f);
+        DrawVehicle(rear + side * 8, direction, faction, .68f);
+        DrawVehicle(rear - side * 8, direction, faction, .68f);
+        DrawNumber(army.Position + new Vector2(12, -17), army.Count, Color.White, .82f);
+    }
+
+    private void DrawVehicle(Vector2 p, Vector2 direction, Color faction, float scale)
+    {
+        float angle = (float)Math.Atan2(direction.Y, direction.X);
+        Vector2 forward = direction * (10 * scale);
+        Vector2 side = new(-direction.Y, direction.X);
+        DrawLine(p - forward + side * (5 * scale), p + forward + side * (5 * scale), new Color(5, 12, 20), Math.Max(3, (int)(7 * scale)));
+        DrawLine(p - forward - side * (5 * scale), p + forward - side * (5 * scale), new Color(5, 12, 20), Math.Max(3, (int)(7 * scale)));
+        DrawLine(p - forward, p + forward, faction, Math.Max(4, (int)(8 * scale)));
+        DrawCircle(p + forward * .55f, Math.Max(2, (int)(3 * scale)), new Color(220, 235, 243));
+        DrawCircle(p - forward * .6f, Math.Max(2, (int)(2 * scale)), new Color(255, 190, 80));
+    }
+
+    private void DrawImpact(ImpactEffect impact)
+    {
+        float t = Math.Clamp(impact.Age / impact.Duration, 0f, 1f);
+        int radius = 8 + (int)(34 * t);
+        byte alpha = (byte)(220 * (1f - t));
+        Color hot = new(255, (byte)(170 - 90 * t), 65, alpha);
+        DrawRing(impact.Position, radius, hot, 3);
+        DrawRing(impact.Position, Math.Max(2, radius / 2), new Color(255, 220, 145, alpha), 2);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = (float)(i * Math.PI / 4 + impact.Age * 2);
+            Vector2 from = impact.Position + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (radius * .45f);
+            Vector2 to = impact.Position + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (radius + 8);
+            DrawLine(from, to, new Color(255, 183, 86, alpha), 2);
+        }
+    }
+
 
     // Compact built-in 3x5 bitmap digits/letters; no external font assets required.
     private static readonly string[] Glyphs =
@@ -666,6 +751,15 @@ public sealed class Game1 : Game
         public float Production { get; set; }
         public BaseNode(Vector2 position, int owner, float troops, float production)
         { Position = position; Owner = owner; Troops = troops; Production = production; }
+    }
+
+    private sealed class ImpactEffect
+    {
+        public Vector2 Position { get; }
+        public int Owner { get; }
+        public float Age { get; set; }
+        public float Duration => .55f;
+        public ImpactEffect(Vector2 position, int owner) { Position = position; Owner = owner; }
     }
 
     private sealed class Army
