@@ -20,6 +20,12 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Install MonoGame content builder
+        run: |
+          dotnet tool install --global dotnet-mgcb --version 3.8.4.1
+          echo "$env:USERPROFILE\\.dotnet\\tools" >> $env:GITHUB_PATH
+        shell: pwsh
+
       - name: Install Android workload
         run: dotnet workload install android
 
