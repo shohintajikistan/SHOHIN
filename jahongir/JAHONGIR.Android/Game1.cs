@@ -78,18 +78,16 @@ public sealed class Game1 : Game
             points.Add(p);
         }
 
-        _bases.Add(new BaseNode(points[0], 0, 42 + level * 2, 1.25f));
+        int playerCount = Math.Min(3, Math.Max(2, 1 + level / 5));
+        for (int i = 0; i < playerCount; i++)
+            _bases.Add(new BaseNode(points[i], 0, 34 + level * 2 - i * 4, 1.25f));
         for (int e = 0; e < enemyCount; e++)
         {
             int index = count - 1 - e;
             _bases.Add(new BaseNode(points[index], e + 1, 38 + level * 3, 1.25f + level * .025f));
         }
-        for (int i = 1; i < count - enemyCount; i++)
+        for (int i = playerCount; i < count - enemyCount; i++)
             _bases.Add(new BaseNode(points[i], -1, 12 + level / 2, .9f + (float)_random.NextDouble() * .4f));
-
-        // Scatter the player's starting force across a small home cluster.
-        foreach (var b in _bases.Where(b => b.Owner == 0).Skip(1))
-            b.Troops = 18 + level;
     }
 
     protected override void Update(GameTime gameTime)
@@ -344,7 +342,7 @@ public sealed class Game1 : Game
                 if (bits[i] == '1')
                     DrawRect(new Rectangle((int)(x + (i % 3) * 3 * scale),
                         (int)(p.Y + (i / 3) * 3 * scale), Math.Max(1, (int)(2.5f * scale)),
-                        Math.Max(1, (int)(2.5f * scale)), color);
+                        Math.Max(1, (int)(2.5f * scale))), color);
             x += 12 * scale;
         }
     }
