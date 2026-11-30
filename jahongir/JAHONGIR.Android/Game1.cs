@@ -428,7 +428,7 @@ public sealed class Game1 : Game
         public Vector2 Position { get; }
         public int Owner { get; set; }
         public float Troops { get; set; }
-        public float Production { get; }
+        public float Production { get; set; }
         public BaseNode(Vector2 position, int owner, float troops, float production)
         { Position = position; Owner = owner; Troops = troops; Production = production; }
     }
