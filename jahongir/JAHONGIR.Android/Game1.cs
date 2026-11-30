@@ -19,6 +19,10 @@ public sealed class Game1 : Game
     private readonly List<Army> _armies = new();
     private readonly List<ImpactEffect> _impacts = new();
     private float _visualTime;
+    private bool _commandDragActive;
+    private Vector2 _commandDragStart;
+    private Vector2 _commandDragEnd;
+    private BaseNode? _commandDragSource;
     private readonly HashSet<BaseNode> _selected = new();
     private readonly Random _random = new(2026);
     private int _level = 1;
@@ -62,7 +66,7 @@ public sealed class Game1 : Game
         _graphics.ApplyChanges();
         GameLanguage.Load();
         LoadProgress();
-        TouchPanel.EnabledGestures = GestureType.FreeDrag;
+        TouchPanel.EnabledGestures = GestureType.FreeDrag | GestureType.DragComplete;
         CreateLevel(_level);
         base.Initialize();
     }
@@ -283,10 +287,39 @@ public sealed class Game1 : Game
             var gesture = TouchPanel.ReadGesture();
             if (gesture.GestureType == GestureType.FreeDrag)
             {
-                _cameraOffset += gesture.Delta;
-                ClampCamera();
+                if (!_commandDragActive)
+                {
+                    Vector2 possibleStart = gesture.Position - gesture.Delta;
+                    Vector2 worldStart = (possibleStart - _cameraOffset) / _cameraZoom;
+                    var source = _bases.Where(b => b.Owner == 0)
+                        .OrderBy(b => Vector2.DistanceSquared(b.Position, worldStart))
+                        .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, worldStart) < (58 / _cameraZoom) * (58 / _cameraZoom));
+                    if (source != null)
+                    {
+                        if (!_selected.Contains(source))
+                        {
+                            _selected.Clear();
+                            _selected.Add(source);
+                        }
+                        _commandDragSource = source;
+                        _commandDragStart = source.Position;
+                        _commandDragActive = true;
+                    }
+                }
+                if (_commandDragActive)
+                    _commandDragEnd = (gesture.Position - _cameraOffset) / _cameraZoom;
+                else
+                {
+                    _cameraOffset += gesture.Delta;
+                    ClampCamera();
+                }
+            }
+            else if (gesture.GestureType == GestureType.DragComplete && _commandDragActive)
+            {
+                CompleteCommandDrag(_commandDragEnd);
             }
         }
+
         var touches = TouchPanel.GetState();
         foreach (var touch in touches)
         {
@@ -294,12 +327,8 @@ public sealed class Game1 : Game
             Vector2 p = touch.Position;
             if (_defeat)
             {
-                _level = 1;
-                _energy = 120f;
-                _upgradeLevel = 1;
-                CreateLevel(_level);
-                SaveProgress();
-                continue;
+                _level = 1; _energy = 120f; _upgradeLevel = 1;
+                CreateLevel(_level); SaveProgress(); continue;
             }
             if (p.Y >= 95 && p.Y <= 145 && p.X >= 1110)
             {
@@ -317,50 +346,53 @@ public sealed class Game1 : Game
                 _showSettings = false;
                 continue;
             }
-            // Bottom-right controls: upgrade economy or transfer troops between owned bases.
             if (p.Y >= 620 && p.X >= 940)
             {
                 int cost = 40 * _upgradeLevel;
                 if (_energy < cost) { _campaignBanner = 1.2f; continue; }
                 _energy -= cost; _upgradeLevel++;
                 foreach (var ownedBase in _bases.Where(b => b.Owner == 0)) ownedBase.Production += .22f;
-                SaveProgress();
-                continue;
+                SaveProgress(); continue;
             }
             if (p.Y >= 620 && p.X >= 620 && p.X < 940)
             {
                 _transferMode = _selected.Count > 0;
                 continue;
             }
+
             Vector2 worldPoint = (p - _cameraOffset) / _cameraZoom;
             var hit = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, worldPoint))
                 .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, worldPoint) < (52 / _cameraZoom) * (52 / _cameraZoom));
+            if (hit == null) { _selected.Clear(); continue; }
 
-            if (hit == null)
-            {
-                _selected.Clear();
-                continue;
-            }
-
-            if (hit.Owner == 0 && _transferMode && _selected.Count > 0 && !_selected.Contains(hit))
-            {
-                foreach (var source in _selected.ToArray())
-                    if (source.Owner == 0 && source.Troops >= 2) Send(source, hit, Math.Max(1, (int)(source.Troops * .45f)));
-                _selected.Clear(); _transferMode = false;
-            }
-            else if (hit.Owner == 0)
+            if (hit.Owner == 0)
             {
                 if (!_selected.Add(hit)) _selected.Remove(hit);
             }
             else if (_selected.Count > 0)
             {
-                // Every selected friendly base launches at the same destination.
-                foreach (var source in _selected.ToArray())
-                    if (source.Owner == 0 && source.Troops >= 2)
-                        Send(source, hit, Math.Max(1, (int)(source.Troops * .68f)));
-                _selected.Clear();
+                LaunchSelectedAt(hit);
             }
         }
+    }
+
+    private void CompleteCommandDrag(Vector2 worldTarget)
+    {
+        _commandDragActive = false;
+        _commandDragSource = null;
+        var target = _bases.OrderBy(b => Vector2.DistanceSquared(b.Position, worldTarget))
+            .FirstOrDefault(b => Vector2.DistanceSquared(b.Position, worldTarget) < 68 * 68);
+        if (target != null && target.Owner != 0 && _selected.Count > 0)
+            LaunchSelectedAt(target);
+    }
+
+    private void LaunchSelectedAt(BaseNode target)
+    {
+        foreach (var source in _selected.ToArray())
+            if (source.Owner == 0 && source != target && source.Troops >= 2)
+                Send(source, target, Math.Max(1, (int)(source.Troops * .68f)));
+        _selected.Clear();
+        _transferMode = false;
     }
 
     private void Send(BaseNode from, BaseNode to, int amount)
@@ -407,6 +439,12 @@ public sealed class Game1 : Game
 
         foreach (var impact in _impacts)
             DrawImpact(impact);
+        if (_commandDragActive)
+        {
+            DrawLine(_commandDragStart, _commandDragEnd, new Color(110, 215, 255, 220), 5);
+            DrawCircle(_commandDragEnd, 12, new Color(110, 215, 255, 105));
+            DrawRing(_commandDragEnd, 18, new Color(185, 235, 255, 210), 2);
+        }
 
         _batch.End();
         _batch.Begin(samplerState: SamplerState.LinearClamp);
