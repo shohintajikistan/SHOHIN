@@ -1,0 +1,41 @@
+name: Build JAHONGIR Android APK
+
+on:
+  push:
+    paths:
+      - "jahongir/JAHONGIR.Android/**"
+      - ".github/workflows/build-jahongir-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Restore project
+        run: dotnet restore jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj
+
+      - name: Build Android APK
+        run: dotnet publish jahongir/JAHONGIR.Android/JAHONGIR.Android.csproj --configuration Debug --framework net8.0-android --property:AndroidPackageFormat=apk --output ./artifacts
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAHONGIR-Android-APK
+          path: artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 14
