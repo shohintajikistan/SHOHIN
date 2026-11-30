@@ -25,6 +25,11 @@ public sealed class Game1 : Game
     private bool _transferMode;
     private float _energy = 120f;
     private int _upgradeLevel = 1;
+    private float _introTimer;
+    private bool _introComplete;
+    private Texture2D? _welcomeLineTexture;
+    private Texture2D? _titleTexture;
+    private Texture2D? _brandTexture;
 
     private static readonly Color[] Factions =
     {
@@ -55,6 +60,9 @@ public sealed class Game1 : Game
         _batch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _welcomeLineTexture = CreateAndroidTextTexture("Добро пожаловать в игру", 1080, 110, 54);
+        _titleTexture = CreateAndroidTextTexture("JAHONGIR", 1000, 190, 146);
+        _brandTexture = CreateAndroidTextTexture("ОТ SHOHIN TAJIKISTAN", 900, 100, 48);
     }
 
     private void CreateLevel(int level)
@@ -102,9 +110,16 @@ public sealed class Game1 : Game
             if (_defeat) { _level = 1; CreateLevel(_level); }
             else _paused = !_paused;
         }
+        float dt = Math.Min(.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        if (!_introComplete)
+        {
+            _introTimer += dt;
+            if (_introTimer >= 5.2f) _introComplete = true;
+            base.Update(gameTime);
+            return;
+        }
         if (_paused) { base.Update(gameTime); return; }
 
-        float dt = Math.Min(.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
         _campaignBanner = Math.Max(0, _campaignBanner - dt);
 
         foreach (var b in _bases.Where(b => b.Owner >= 0))
@@ -242,6 +257,13 @@ public sealed class Game1 : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        if (!_introComplete)
+        {
+            DrawWelcomeScreen();
+            base.Draw(gameTime);
+            return;
+        }
+
         GraphicsDevice.Clear(new Color(8, 17, 29));
         _batch.Begin(samplerState: SamplerState.PointClamp);
 
@@ -318,6 +340,89 @@ public sealed class Game1 : Game
         }
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    private Texture2D CreateAndroidTextTexture(string text, int width, int height, float textSize)
+    {
+        using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888);
+        using (var canvas = new Android.Graphics.Canvas(bitmap))
+        using (var paint = new Android.Graphics.Paint(Android.Graphics.PaintFlags.AntiAlias))
+        {
+            paint.Color = Android.Graphics.Color.White;
+            paint.TextSize = textSize;
+            paint.TextAlign = Android.Graphics.Paint.Align.Center;
+            paint.Typeface = Android.Graphics.Typeface.Create("sans-serif", Android.Graphics.TypefaceStyle.Bold);
+            canvas.DrawText(text, width / 2f, height * .72f, paint);
+        }
+
+        var argb = new int[width * height];
+        bitmap.GetPixels(argb, 0, width, 0, 0, width, height);
+        var pixels = new Color[argb.Length];
+        for (int i = 0; i < argb.Length; i++)
+        {
+            int value = argb[i];
+            pixels[i] = new Color((byte)((value >> 16) & 255), (byte)((value >> 8) & 255),
+                (byte)(value & 255), (byte)((uint)value >> 24));
+        }
+        var texture = new Texture2D(GraphicsDevice, width, height);
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    private void DrawWelcomeScreen()
+    {
+        GraphicsDevice.Clear(new Color(5, 12, 24));
+        _batch.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
+
+        // Animated tactical starfield and a glowing network of territories.
+        for (int x = 0; x < 1280; x += 48)
+            DrawRect(new Rectangle(x, 0, 1, 720), new Color(30, 62, 82, 55));
+        for (int y = 0; y < 720; y += 48)
+            DrawRect(new Rectangle(0, y, 1280, 1), new Color(30, 62, 82, 55));
+
+        for (int i = 0; i < 18; i++)
+        {
+            float phase = _introTimer * (.35f + i * .012f) + i * 1.71f;
+            float x = 90 + (i * 173) % 1100 + (float)Math.Sin(phase) * 22;
+            float y = 100 + (i * 97) % 520 + (float)Math.Cos(phase * .8f) * 18;
+            int radius = 2 + (i % 3);
+            DrawCircle(new Vector2(x, y), radius + 7, new Color(42, 155, 220, 18));
+            DrawCircle(new Vector2(x, y), radius, new Color(100, 205, 255, 180));
+        }
+
+        for (int i = 0; i < 7; i++)
+        {
+            float x = 140 + i * 165 + (float)Math.Sin(_introTimer * .7f + i) * 20;
+            float y = 520 + (float)Math.Cos(_introTimer * .9f + i * .8f) * 38;
+            DrawLine(new Vector2(x, y), new Vector2(640, 350), new Color(38, 116, 166, 45), 2);
+        }
+
+        float welcomeAlpha = Math.Clamp((_introTimer - .25f) / .8f, 0f, 1f);
+        float titleAlpha = Math.Clamp((_introTimer - .9f) / .9f, 0f, 1f);
+        float brandAlpha = Math.Clamp((_introTimer - 1.8f) / .8f, 0f, 1f);
+        float pulse = 1f + (float)Math.Sin(_introTimer * 2.4f) * .018f;
+
+        DrawCircle(new Vector2(640, 340), 180 + (int)(Math.Sin(_introTimer * 1.8f) * 12), new Color(20, 100, 155, 22));
+        DrawRing(new Vector2(640, 340), 178 + (int)(Math.Sin(_introTimer * 1.8f) * 12), new Color(55, 170, 225, 100), 3);
+
+        if (_welcomeLineTexture != null)
+            _batch.Draw(_welcomeLineTexture, new Rectangle(100, 160, 1080, 110),
+                new Color(218, 235, 248, (byte)(255 * welcomeAlpha)));
+        if (_titleTexture != null)
+        {
+            int w = (int)(1000 * pulse);
+            int h = (int)(190 * pulse);
+            _batch.Draw(_titleTexture, new Rectangle(640 - w / 2, 285 - h / 2, w, h),
+                new Color(255, 210, 112, (byte)(255 * titleAlpha)));
+        }
+        if (_brandTexture != null)
+            _batch.Draw(_brandTexture, new Rectangle(190, 465, 900, 100),
+                new Color(195, 220, 238, (byte)(255 * brandAlpha)));
+
+        float barWidth = 360 * Math.Clamp(_introTimer / 5.2f, 0f, 1f);
+        DrawRect(new Rectangle(460, 610, 360, 4), new Color(42, 68, 88));
+        DrawRect(new Rectangle(460, 610, (int)barWidth, 4), new Color(80, 190, 245));
+        _batch.End();
     }
 
     private void DrawPanel(Rectangle r)
