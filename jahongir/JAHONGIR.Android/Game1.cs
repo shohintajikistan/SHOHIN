@@ -18,6 +18,8 @@ public sealed class Game1 : Game
     private readonly List<BaseNode> _bases = new();
     private readonly List<Army> _armies = new();
     private readonly List<ImpactEffect> _impacts = new();
+    private readonly List<VisualParticle> _particles = new();
+    private Texture2D? _glowTexture;
     private float _visualTime;
     private bool _commandDragActive;
     private Vector2 _commandDragStart;
@@ -76,6 +78,7 @@ public sealed class Game1 : Game
         _batch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _glowTexture = CreateGlowTexture(64);
         _welcomeLineTexture = CreateAndroidTextTexture("Добро пожаловать в игру", 1080, 110, 54);
         _titleTexture = CreateAndroidTextTexture("JAHONGIR", 1000, 190, 146);
         _brandTexture = CreateAndroidTextTexture("ОТ SHOHIN TAJIKISTAN", 900, 100, 48);
@@ -86,6 +89,7 @@ public sealed class Game1 : Game
         _bases.Clear();
         _armies.Clear();
         _impacts.Clear();
+        _particles.Clear();
         _selected.Clear();
         _defeat = false;
         _transferMode = false;
@@ -144,6 +148,7 @@ public sealed class Game1 : Game
             impact.Age += dt;
             if (impact.Age >= impact.Duration) _impacts.Remove(impact);
         }
+        UpdateVisualParticles(dt);
 
         foreach (var b in _bases.Where(b => b.Owner >= 0))
             b.Troops = Math.Min(999, b.Troops + b.Production * dt);
@@ -190,6 +195,7 @@ public sealed class Game1 : Game
         }
 
         _impacts.Add(new ImpactEffect(target.Position, army.Owner));
+        SpawnExplosion(target.Position, army.Owner, Math.Clamp(army.Count / 12, 8, 24));
         target.Troops -= army.Count;
         if (target.Troops < 0)
         {
@@ -412,8 +418,31 @@ public sealed class Game1 : Game
         }
 
         GraphicsDevice.Clear(new Color(8, 17, 29));
-        _batch.Begin(samplerState: SamplerState.LinearClamp,
-            transformMatrix: Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0));
+        var worldTransform = Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0);
+        if (_glowTexture != null)
+        {
+            _batch.Begin(blendState: BlendState.Additive, samplerState: SamplerState.LinearClamp, transformMatrix: worldTransform);
+            foreach (var b in _bases)
+            {
+                Color faction = b.Owner < 0 ? new Color(90, 115, 140, 65) : Factions[Math.Clamp(b.Owner, 0, 3)];
+                float pulse = .88f + .12f * (float)Math.Sin(_visualTime * 2.8f + b.Position.X * .01f);
+                int size = (int)(132 * pulse);
+                _batch.Draw(_glowTexture, new Rectangle((int)b.Position.X - size / 2, (int)b.Position.Y - size / 2, size, size), new Color((int)faction.R, (int)faction.G, (int)faction.B, 72));
+            }
+            foreach (var army in _armies)
+            {
+                Color faction = Factions[Math.Clamp(army.Owner, 0, Factions.Length - 1)];
+                _batch.Draw(_glowTexture, new Rectangle((int)army.Position.X - 30, (int)army.Position.Y - 30, 60, 60), new Color((int)faction.R, (int)faction.G, (int)faction.B, 95));
+            }
+            foreach (var impact in _impacts)
+            {
+                float fade = 1f - Math.Clamp(impact.Age / impact.Duration, 0f, 1f);
+                int size = 170;
+                _batch.Draw(_glowTexture, new Rectangle((int)impact.Position.X - size / 2, (int)impact.Position.Y - size / 2, size, size), new Color(255, 125, 45, (int)(145 * fade)));
+            }
+            _batch.End();
+        }
+        _batch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: worldTransform);
 
         // Large tactical field: clean background, fine grid and connected base routes.
         for (int x = 0; x < (int)WorldWidth; x += 40)
@@ -439,6 +468,8 @@ public sealed class Game1 : Game
 
         foreach (var impact in _impacts)
             DrawImpact(impact);
+        foreach (var particle in _particles)
+            DrawVisualParticle(particle);
         if (_commandDragActive)
         {
             DrawLine(_commandDragStart, _commandDragEnd, new Color(110, 215, 255, 220), 5);
@@ -488,6 +519,59 @@ public sealed class Game1 : Game
         }
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    // One reusable radial texture keeps additive light effects inexpensive on mobile GPUs.
+    private Texture2D CreateGlowTexture(int size)
+    {
+        var texture = new Texture2D(GraphicsDevice, size, size);
+        var pixels = new Color[size * size];
+        float center = (size - 1) * .5f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float dx = (x - center) / center, dy = (y - center) / center;
+            float a = Math.Clamp(1f - MathF.Sqrt(dx * dx + dy * dy), 0f, 1f);
+            a = a * a * (3f - 2f * a);
+            pixels[y * size + x] = new Color(255, 255, 255, (int)(a * 255));
+        }
+        texture.SetData(pixels);
+        return texture;
+    }
+
+    private void SpawnExplosion(Vector2 position, int owner, int count)
+    {
+        Color faction = Factions[Math.Clamp(owner, 0, Factions.Length - 1)];
+        for (int i = 0; i < count && _particles.Count < 180; i++)
+        {
+            float angle = (float)(_random.NextDouble() * Math.PI * 2);
+            float speed = 35f + (float)_random.NextDouble() * 145f;
+            Vector2 velocity = new(MathF.Cos(angle) * speed, MathF.Sin(angle) * speed);
+            float life = .28f + (float)_random.NextDouble() * .55f;
+            Color color = i % 3 == 0 ? new Color(255, 205, 125) : faction;
+            _particles.Add(new VisualParticle(position, velocity, color, life, 2f + (float)_random.NextDouble() * 3f));
+        }
+    }
+
+    private void UpdateVisualParticles(float dt)
+    {
+        for (int i = _particles.Count - 1; i >= 0; i--)
+        {
+            var particle = _particles[i];
+            particle.Age += dt;
+            if (particle.Age >= particle.Lifetime) { _particles.RemoveAt(i); continue; }
+            particle.Position += particle.Velocity * dt;
+            particle.Velocity *= MathF.Max(0f, 1f - dt * 2.8f);
+        }
+    }
+
+    private void DrawVisualParticle(VisualParticle particle)
+    {
+        float fade = 1f - Math.Clamp(particle.Age / particle.Lifetime, 0f, 1f);
+        int size = Math.Max(1, (int)(particle.Size * fade));
+        int alpha = (int)(220 * fade);
+        DrawRect(new Rectangle((int)particle.Position.X - size / 2, (int)particle.Position.Y - size / 2, size, size),
+            new Color((int)particle.Color.R, (int)particle.Color.G, (int)particle.Color.B, alpha));
     }
 
     private Texture2D CreateAndroidTextTexture(string text, int width, int height, float textSize)
@@ -666,8 +750,14 @@ public sealed class Game1 : Game
         Vector2 side = new(-direction.Y, direction.X);
         Vector2 rear = army.Position - direction * 14;
         // Faint segmented movement trail.
-        for (int i = 1; i <= 3; i++)
-            DrawCircle(army.Position - direction * (i * 7), Math.Max(2, 5 - i), new Color(faction.R, faction.G, faction.B, (byte)(95 - i * 22)));
+        float exhaustPulse = .65f + .35f * (float)Math.Sin(_visualTime * 13f + army.Position.X * .04f);
+        for (int i = 1; i <= 4; i++)
+        {
+            Vector2 trailPoint = army.Position - direction * (i * 8);
+            int trailAlpha = (int)((90 - i * 17) * exhaustPulse);
+            DrawCircle(trailPoint, Math.Max(2, 5 - i / 2), new Color((int)faction.R, (int)faction.G, (int)faction.B, trailAlpha));
+            if (i <= 2) DrawCircle(trailPoint - direction * 3, 2, new Color(190, 215, 230, (int)(65 * exhaustPulse)));
+        }
         // Lead armoured carrier and two escort vehicles.
         DrawVehicle(army.Position, direction, faction, 1f);
         DrawVehicle(rear + side * 8, direction, faction, .68f);
@@ -690,17 +780,17 @@ public sealed class Game1 : Game
     private void DrawImpact(ImpactEffect impact)
     {
         float t = Math.Clamp(impact.Age / impact.Duration, 0f, 1f);
-        int radius = 8 + (int)(34 * t);
+        int radius = 8 + (int)(64 * (1f - (1f - t) * (1f - t)));
         byte alpha = (byte)(220 * (1f - t));
-        Color hot = new(255, (byte)(170 - 90 * t), 65, alpha);
+        Color hot = new(255, (int)(190 - 115 * t), 65, (int)alpha);
         DrawRing(impact.Position, radius, hot, 3);
-        DrawRing(impact.Position, Math.Max(2, radius / 2), new Color(255, 220, 145, alpha), 2);
+        DrawRing(impact.Position, Math.Max(2, radius / 2), new Color(255, 220, 145, (int)alpha), 2);
         for (int i = 0; i < 8; i++)
         {
             float a = (float)(i * Math.PI / 4 + impact.Age * 2);
             Vector2 from = impact.Position + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (radius * .45f);
             Vector2 to = impact.Position + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (radius + 8);
-            DrawLine(from, to, new Color(255, 183, 86, alpha), 2);
+            DrawLine(from, to, new Color(255, 183, 86, (int)alpha), 2);
         }
     }
 
@@ -793,6 +883,18 @@ public sealed class Game1 : Game
         public float Production { get; set; }
         public BaseNode(Vector2 position, int owner, float troops, float production)
         { Position = position; Owner = owner; Troops = troops; Production = production; }
+    }
+
+    private sealed class VisualParticle
+    {
+        public Vector2 Position { get; set; }
+        public Vector2 Velocity { get; set; }
+        public Color Color { get; }
+        public float Age { get; set; }
+        public float Lifetime { get; }
+        public float Size { get; }
+        public VisualParticle(Vector2 position, Vector2 velocity, Color color, float lifetime, float size)
+        { Position = position; Velocity = velocity; Color = color; Lifetime = lifetime; Size = size; }
     }
 
     private sealed class ImpactEffect
