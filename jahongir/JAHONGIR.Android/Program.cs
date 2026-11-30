@@ -1,8 +1,8 @@
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
+using Android.Views;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace JAHONGIR;
 
@@ -20,7 +20,10 @@ public sealed class MainActivity : AndroidGameActivity
     {
         base.OnCreate(savedInstanceState);
         _game = new Game1();
-        SetContentView(_game.Window);
+        var gameView = _game.Services.GetService(typeof(View)) as View;
+        if (gameView is null)
+            throw new InvalidOperationException("MonoGame Android view was not initialized.");
+        SetContentView(gameView);
         _game.Run();
     }
 
