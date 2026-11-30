@@ -5,6 +5,8 @@ using Microsoft.Xna.Framework.Input.Touch;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
+using System.IO;
 
 namespace JAHONGIR;
 
@@ -57,6 +59,7 @@ public sealed class Game1 : Game
     {
         _graphics.ApplyChanges();
         GameLanguage.Load();
+        LoadProgress();
         TouchPanel.EnabledGestures = GestureType.FreeDrag;
         CreateLevel(_level);
         base.Initialize();
@@ -142,6 +145,7 @@ public sealed class Game1 : Game
         {
             _level++;
             CreateLevel(_level);
+            SaveProgress();
         }
         base.Update(gameTime);
     }
@@ -204,6 +208,47 @@ public sealed class Game1 : Game
         }
     }
 
+    private string ProgressPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "jahongir-progress.txt");
+
+    private void LoadProgress()
+    {
+        try
+        {
+            if (!File.Exists(ProgressPath)) return;
+            string[] values = File.ReadAllLines(ProgressPath);
+            if (values.Length > 0 && int.TryParse(values[0], out int savedLevel))
+                _level = Math.Clamp(savedLevel, 1, 1000);
+            if (values.Length > 1 && float.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float savedEnergy))
+                _energy = Math.Clamp(savedEnergy, 0f, 100000f);
+            if (values.Length > 2 && int.TryParse(values[2], out int savedUpgrade))
+                _upgradeLevel = Math.Clamp(savedUpgrade, 1, 1000);
+        }
+        catch
+        {
+            _level = 1;
+            _energy = 120f;
+            _upgradeLevel = 1;
+        }
+    }
+
+    private void SaveProgress()
+    {
+        try
+        {
+            string folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            Directory.CreateDirectory(folder);
+            File.WriteAllLines(ProgressPath, new[]
+            {
+                _level.ToString(CultureInfo.InvariantCulture),
+                _energy.ToString("R", CultureInfo.InvariantCulture),
+                _upgradeLevel.ToString(CultureInfo.InvariantCulture)
+            });
+        }
+        catch { }
+    }
+
     private void SetCameraZoom(float zoom)
     {
         Vector2 screenCenter = new(640f, 360f);
@@ -237,6 +282,15 @@ public sealed class Game1 : Game
         {
             if (touch.State != TouchLocationState.Pressed) continue;
             Vector2 p = touch.Position;
+            if (_defeat)
+            {
+                _level = 1;
+                _energy = 120f;
+                _upgradeLevel = 1;
+                CreateLevel(_level);
+                SaveProgress();
+                continue;
+            }
             if (p.Y >= 95 && p.Y <= 145 && p.X >= 1110)
             {
                 SetCameraZoom(_cameraZoom + (p.X >= 1180 ? .15f : -.15f));
@@ -260,6 +314,7 @@ public sealed class Game1 : Game
                 if (_energy < cost) { _campaignBanner = 1.2f; continue; }
                 _energy -= cost; _upgradeLevel++;
                 foreach (var ownedBase in _bases.Where(b => b.Owner == 0)) ownedBase.Production += .22f;
+                SaveProgress();
                 continue;
             }
             if (p.Y >= 620 && p.X >= 620 && p.X < 940)
