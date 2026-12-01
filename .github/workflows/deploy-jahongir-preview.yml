@@ -1,0 +1,51 @@
+name: Build JAHONGIR HTML5 preview
+
+on:
+  push:
+    branches:
+      - feature/jahongir-godot-engine
+    paths:
+      - "jahongir-godot/**"
+      - ".github/workflows/deploy-jahongir-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: jahongir-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Export Godot project for web
+        run: |
+          mkdir -p public/jahongir
+          godot --headless --path jahongir-godot --export-release "Web" public/jahongir/index.html
+          test -s public/jahongir/index.html
+          touch public/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy HTML5 preview
+        id: deployment
+        uses: actions/deploy-pages@v4
