@@ -10,7 +10,7 @@ namespace JAHONGIR;
     Label = "JAHONGIR",
     MainLauncher = true,
     Exported = true,
-    ScreenOrientation = ScreenOrientation.Landscape,
+    ScreenOrientation = ScreenOrientation.Portrait,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
 public sealed class MainActivity : AndroidGameActivity
 {
