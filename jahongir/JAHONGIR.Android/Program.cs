@@ -1,41 +1,46 @@
 using Android.App;
-using Android.Content.PM;
 using Android.OS;
+using Android.Webkit;
 using Android.Views;
-using Microsoft.Xna.Framework;
+using Android.Content.PM;
 
 namespace JAHONGIR;
 
-[Activity(
-    Label = "JAHONGIR",
-    MainLauncher = true,
-    Exported = true,
+[Activity(Label = "JAHONGIR", MainLauncher = true, Exported = true,
     ScreenOrientation = ScreenOrientation.Portrait,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
-public sealed class MainActivity : AndroidGameActivity
+public sealed class MainActivity : Activity
 {
-    private Game1? _game;
+    private WebView? _webView;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        _game = new Game1();
-        var gameView = _game.Services.GetService(typeof(View)) as View;
-        if (gameView is null)
-            throw new InvalidOperationException("MonoGame Android view was not initialized.");
-        SetContentView(gameView);
-        _game.Run();
+        Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+        Window?.SetFlags(WindowManagerFlags.Fullscreen, WindowManagerFlags.Fullscreen);
+        _webView = new WebView(this);
+        _webView.SetBackgroundColor(Android.Graphics.Color.Rgb(6, 21, 33));
+        _webView.Settings.JavaScriptEnabled = true;
+        _webView.Settings.DomStorageEnabled = true;
+        _webView.Settings.AllowFileAccess = true;
+        _webView.Settings.AllowContentAccess = true;
+        _webView.Settings.BuiltInZoomControls = false;
+        _webView.Settings.DisplayZoomControls = false;
+        _webView.Settings.LoadWithOverviewMode = true;
+        _webView.Settings.UseWideViewPort = true;
+        _webView.SetWebViewClient(new WebViewClient());
+        _webView.SetWebChromeClient(new WebChromeClient());
+        SetContentView(_webView);
+        _webView.LoadUrl("file:///android_asset/wwwroot/index.html");
     }
 
-    protected override void OnPause()
+    public override void OnBackPressed()
     {
-        _game?.PauseGame();
-        base.OnPause();
+        if (_webView?.CanGoBack() == true) { _webView.GoBack(); return; }
+        base.OnBackPressed();
     }
 
-    protected override void OnResume()
-    {
-        base.OnResume();
-        _game?.ResumeGame();
-    }
+    protected override void OnPause() { _webView?.OnPause(); base.OnPause(); }
+    protected override void OnResume() { base.OnResume(); _webView?.OnResume(); }
+    protected override void OnDestroy() { _webView?.Destroy(); _webView = null; base.OnDestroy(); }
 }
