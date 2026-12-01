@@ -38,6 +38,7 @@ public sealed class Game1 : Game
     private float _energy = 120f;
     private int _upgradeLevel = 1;
     private readonly int[] _provinceOwners = Enumerable.Repeat(-1, 6).ToArray();
+    private readonly Color[] _provinceTint = Enumerable.Repeat(new Color(76, 103, 83), 6).ToArray();
     private float _provinceTimer;
     private UnitType _selectedUnitType = UnitType.Infantry;
     private float _introTimer;
@@ -111,6 +112,7 @@ public sealed class Game1 : Game
     {
         _bases.Clear();
         Array.Fill(_provinceOwners, -1);
+        Array.Fill(_provinceTint, new Color(76, 103, 83));
         _provinceTimer = 0f;
         _armies.Clear();
         _impacts.Clear();
@@ -183,6 +185,7 @@ public sealed class Game1 : Game
         _energy += _bases.Count(b => b.Owner == 0) * .42f * dt;
 
         UpdateArmies(dt);
+        UpdateProvinceTint(dt);
         _provinceTimer += dt;
         if (_provinceTimer >= .8f) { _provinceTimer = 0f; UpdateProvinceControl(); }
         UpdateOpponents(dt);
@@ -206,6 +209,11 @@ public sealed class Game1 : Game
         {
             Vector2 delta = army.Target.Position - army.Position;
             float distance = delta.Length();
+            if (army.LaunchDelay > 0f)
+            {
+                army.LaunchDelay = Math.Max(0f, army.LaunchDelay - dt);
+                continue;
+            }
             float researchSpeed = army.Owner == 0 ? 1f + _techSpeed * .10f : 1f;
             float speed = Math.Min(430f, (155f + distance * .55f) * army.SpeedMultiplier * researchSpeed);
             float step = Math.Min(distance, speed * dt);
@@ -248,6 +256,26 @@ public sealed class Game1 : Game
         {
             target.Owner = army.Owner;
             target.Troops = 1;
+        }
+    }
+
+    private void UpdateProvinceTint(float dt)
+    {
+        for (int province = 0; province < _provinceTint.Length; province++)
+        {
+            var localBases = _bases.Where(b => b.ProvinceIndex == province).ToList();
+            if (localBases.Count == 0) continue;
+            float red = 76f, green = 103f, blue = 83f;
+            foreach (var factionGroup in localBases.Where(b => b.Owner >= 0).GroupBy(b => b.Owner))
+            {
+                Color faction = Factions[Math.Clamp(factionGroup.Key, 0, Factions.Length - 1)];
+                float weight = factionGroup.Count() / (float)localBases.Count;
+                red += (faction.R - 76f) * weight;
+                green += (faction.G - 103f) * weight;
+                blue += (faction.B - 83f) * weight;
+            }
+            Color target = new Color((int)Math.Clamp(red, 0, 255), (int)Math.Clamp(green, 0, 255), (int)Math.Clamp(blue, 0, 255));
+            _provinceTint[province] = Color.Lerp(_provinceTint[province], target, Math.Clamp(dt * 2.4f, 0f, 1f));
         }
     }
 
@@ -579,7 +607,9 @@ public sealed class Game1 : Game
     {
         amount = Math.Clamp(amount, 1, Math.Max(1, (int)from.Troops - 1));
         from.Troops -= amount;
-        _armies.Add(new Army(from.Position, to, from.Owner, amount, unitType));
+        // Every sent soldier is a separate moving dot, released in a short stream.
+        for (int i = 0; i < amount; i++)
+            _armies.Add(new Army(from.Position, to, from.Owner, 1, unitType, Math.Min(i * .022f, 1.6f)));
         // Brief launch flash and trail particles make simultaneous multi-base orders readable.
         SpawnExplosion(from.Position, from.Owner, 5);
         _impacts.Add(new ImpactEffect(from.Position, from.Owner));
@@ -687,17 +717,13 @@ public sealed class Game1 : Game
         DrawWorldLandmarks();
 
         // Large tactical field: clean background, fine grid and connected base routes.
-        // Six strategic provinces: ownership is determined by control of local bases.
+        // Six strategic provinces gradually blend toward the colors of the factions taking their bases.
         for (int province = 0; province < 6; province++)
         {
             int px = (province % 3) * 240;
             int py = (province / 3) * 800;
-            int owner = _provinceOwners[province];
-            if (owner >= 0)
-            {
-                Color tint = Factions[Math.Clamp(owner, 0, 3)];
-                DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color((int)tint.R, (int)tint.G, (int)tint.B, 22));
-            }
+            Color tint = _provinceTint[province];
+            DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color(tint.R, tint.G, tint.B, 72));
             DrawRect(new Rectangle(px, py, 240, 2), new Color(125, 157, 178, 90));
             DrawRect(new Rectangle(px, py + 798, 240, 2), new Color(125, 157, 178, 90));
             DrawRect(new Rectangle(px, py, 2, 800), new Color(125, 157, 178, 90));
@@ -717,9 +743,9 @@ public sealed class Game1 : Game
                 DrawLine(a.Position, b.Position, new Color(48, 73, 91, 75), 2);
         }
 
-        // Mobile mechanized columns: armored lead vehicle, escort units and moving exhaust trail.
+        // Individual round soldiers stream from each base toward their selected target.
         foreach (var army in _armies)
-            DrawArmyColumn(army);
+            DrawArmyDot(army);
 
         foreach (var b in _bases)
         {
@@ -1127,55 +1153,13 @@ public sealed class Game1 : Game
         DrawNumber(p + new Vector2(-12, -7), (int)b.Troops, Color.White, 1.15f);
     }
 
-    private void DrawArmyColumn(Army army)
+    private void DrawArmyDot(Army army)
     {
         Color faction = Factions[Math.Clamp(army.Owner, 0, Factions.Length - 1)];
-        Vector2 direction = army.Target.Position - army.Position;
-        if (direction.LengthSquared() < .01f) direction = Vector2.UnitX;
-        direction.Normalize();
-        Vector2 side = new(-direction.Y, direction.X);
-        Vector2 rear = army.Position - direction * 14;
-        // Faint segmented movement trail.
-        float exhaustPulse = .65f + .35f * (float)Math.Sin(_visualTime * 13f + army.Position.X * .04f);
-        for (int i = 1; i <= 4; i++)
-        {
-            Vector2 trailPoint = army.Position - direction * (i * 8);
-            int trailAlpha = (int)((90 - i * 17) * exhaustPulse);
-            DrawCircle(trailPoint, Math.Max(2, 5 - i / 2), new Color((int)faction.R, (int)faction.G, (int)faction.B, trailAlpha));
-            if (i <= 2) DrawCircle(trailPoint - direction * 3, 2, new Color(190, 215, 230, (int)(65 * exhaustPulse)));
-        }
-        // Distinct silhouettes make each troop class recognizable in motion.
-        switch (army.Type)
-        {
-            case UnitType.Infantry:
-                DrawCircle(army.Position, 7, faction);
-                DrawCircle(rear + side * 7, 5, faction);
-                DrawCircle(rear - side * 7, 5, faction);
-                DrawLine(army.Position, army.Position + direction * 13, new Color(220, 235, 243), 3);
-                break;
-            case UnitType.Tank:
-                DrawVehicle(army.Position, direction, faction, 1.15f);
-                DrawVehicle(rear + side * 8, direction, faction, .72f);
-                break;
-            case UnitType.Artillery:
-                DrawVehicle(army.Position, direction, faction, 1f);
-                DrawLine(army.Position, army.Position + direction * 24, new Color(225, 220, 195), 5);
-                DrawCircle(rear, 5, new Color(190, 200, 210));
-                break;
-            case UnitType.Aircraft:
-                DrawLine(army.Position - direction * 15, army.Position + direction * 18, faction, 6);
-                DrawLine(army.Position - direction * 2 + side * 15, army.Position - direction * 2 - side * 15, faction, 5);
-                DrawLine(army.Position - direction * 13 + side * 8, army.Position - direction * 13 - side * 8, new Color(220, 235, 243), 3);
-                break;
-            case UnitType.Navy:
-                DrawLine(army.Position - direction * 17 + side * 8, army.Position + direction * 17 + side * 8, faction, 5);
-                DrawLine(army.Position - direction * 17 - side * 8, army.Position + direction * 17 - side * 8, faction, 5);
-                DrawLine(army.Position - direction * 17 + side * 8, army.Position - direction * 17 - side * 8, faction, 5);
-                DrawLine(army.Position + direction * 17 + side * 8, army.Position + direction * 17 - side * 8, faction, 5);
-                DrawCircle(army.Position, 5, new Color(220, 235, 243));
-                break;
-        }
-        DrawNumber(army.Position + new Vector2(12, -17), army.Count, Color.White, .82f);
+        // A compact round token with a dark rim and a bright center highlight.
+        DrawCircle(army.Position, 8, new Color(5, 14, 24, 220));
+        DrawCircle(army.Position, 6, faction);
+        DrawCircle(army.Position + new Vector2(-1.8f, -2f), 2, new Color(245, 250, 255, 220));
     }
 
     private void DrawVehicle(Vector2 p, Vector2 direction, Color faction, float scale)
@@ -1349,6 +1333,7 @@ public sealed class Game1 : Game
         public BaseNode Target { get; }
         public int Owner { get; }
         public int Count { get; }
+        public float LaunchDelay { get; set; }
         public UnitType Type { get; }
         public float SpeedMultiplier => Type switch
         {
@@ -1368,7 +1353,7 @@ public sealed class Game1 : Game
             UnitType.Navy => 1.15f,
             _ => 1f
         };
-        public Army(Vector2 position, BaseNode target, int owner, int count, UnitType type)
-        { Position = position; Target = target; Owner = owner; Count = count; Type = type; }
+        public Army(Vector2 position, BaseNode target, int owner, int count, UnitType type, float launchDelay)
+        { Position = position; Target = target; Owner = owner; Count = count; Type = type; LaunchDelay = launchDelay; }
     }
 }
