@@ -7,5 +7,5 @@
 /profile:Reach
 /compress:False
 
-# Shader glow uses the optimized additive texture fallback on Android.
-# Keep this content project empty so MGFXC/Wine is not required for APK builds.
+# Android uses the optimized additive texture glow fallback.
+# No Effect assets are compiled here, so APK builds do not require MGFXC or Wine.
