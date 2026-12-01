@@ -35,6 +35,9 @@ public sealed class Game1 : Game
     private bool _paused;
     private bool _defeat;
     private bool _transferMode;
+    private bool _allAttackMode;
+    private float _screenScale = 1f;
+    private Vector2 _screenOffset = Vector2.Zero;
     private float _energy = 120f;
     private int _upgradeLevel = 1;
     private readonly int[] _provinceOwners = Enumerable.Repeat(-1, 6).ToArray();
@@ -63,6 +66,10 @@ public sealed class Game1 : Game
     private float _cameraZoom = 1f;
     private Vector2 _cameraOffset = new(0f, -160f);
 
+    private static readonly string[] Continents = { "AURELIA", "NORTHLAND", "SUNDARA", "AFRICA NOVA", "EASTERN REALMS", "SOUTHERN ISLES" };
+
+    private string CurrentContinent => Continents[(_level - 1) % Continents.Length];
+
     private static readonly Color[] Factions =
     {
         new(42, 164, 255), new(244, 76, 88), new(255, 184, 54), new(164, 105, 245)
@@ -82,6 +89,7 @@ public sealed class Game1 : Game
     protected override void Initialize()
     {
         _graphics.ApplyChanges();
+        UpdateScreenLayout();
         GameLanguage.Load();
         LoadProgress();
         TouchPanel.EnabledGestures = GestureType.FreeDrag | GestureType.DragComplete;
@@ -123,6 +131,7 @@ public sealed class Game1 : Game
         _selected.Clear();
         _defeat = false;
         _transferMode = false;
+        _allAttackMode = false;
         _energy += 35f;
         _campaignBanner = 3f;
         _showCampaign = false;
@@ -421,6 +430,18 @@ public sealed class Game1 : Game
         DrawTextBars(new Vector2(82, 900), "Mission progress and campaign record are saved", new Color(165, 194, 213), .68f);
     }
 
+    private void UpdateScreenLayout()
+    {
+        float sx = GraphicsDevice.Viewport.Width / 720f;
+        float sy = GraphicsDevice.Viewport.Height / 1280f;
+        _screenScale = Math.Max(sx, sy);
+        _screenOffset = new Vector2((GraphicsDevice.Viewport.Width - 720f * _screenScale) * .5f,
+            (GraphicsDevice.Viewport.Height - 1280f * _screenScale) * .5f);
+    }
+
+    private Vector2 ToVirtualScreen(Vector2 point) => (point - _screenOffset) / Math.Max(.001f, _screenScale);
+    private Matrix ScreenTransform => Matrix.CreateScale(_screenScale) * Matrix.CreateTranslation(_screenOffset.X, _screenOffset.Y, 0);
+
     private void SetCameraZoom(float zoom)
     {
         Vector2 screenCenter = new(360f, 640f);
@@ -446,7 +467,9 @@ public sealed class Game1 : Game
             {
                 if (!_commandDragActive)
                 {
-                    Vector2 possibleStart = gesture.Position - gesture.Delta;
+                    Vector2 gesturePosition = ToVirtualScreen(gesture.Position);
+                    Vector2 gestureDelta = gesture.Delta / Math.Max(.001f, _screenScale);
+                    Vector2 possibleStart = gesturePosition - gestureDelta;
                     Vector2 worldStart = (possibleStart - _cameraOffset) / _cameraZoom;
                     var source = _bases.Where(b => b.Owner == 0)
                         .OrderBy(b => Vector2.DistanceSquared(b.Position, worldStart))
@@ -464,10 +487,10 @@ public sealed class Game1 : Game
                     }
                 }
                 if (_commandDragActive)
-                    _commandDragEnd = (gesture.Position - _cameraOffset) / _cameraZoom;
+                    _commandDragEnd = (gesturePosition - _cameraOffset) / _cameraZoom;
                 else
                 {
-                    _cameraOffset += gesture.Delta;
+                    _cameraOffset += gestureDelta;
                     ClampCamera();
                 }
             }
@@ -481,7 +504,7 @@ public sealed class Game1 : Game
         foreach (var touch in touches)
         {
             if (touch.State != TouchLocationState.Pressed) continue;
-            Vector2 p = touch.Position;
+            Vector2 p = ToVirtualScreen(touch.Position);
             if (_defeat)
             {
                 _level = 1; _energy = 120f; _upgradeLevel = 1; _missionCaptures = 0;
@@ -561,7 +584,10 @@ public sealed class Game1 : Game
             }
             if (p.Y >= 1160 && p.X >= 235 && p.X < 470)
             {
-                _transferMode = _selected.Count > 0;
+                _allAttackMode = !_allAttackMode;
+                _selected.Clear();
+                _transferMode = false;
+                _campaignBanner = 1.5f;
                 continue;
             }
 
@@ -577,6 +603,10 @@ public sealed class Game1 : Game
             else if (_selected.Count > 0)
             {
                 LaunchSelectedAt(hit);
+            }
+            else if (_allAttackMode && hit.Owner != 0)
+            {
+                LaunchAllAt(hit);
             }
         }
     }
@@ -598,6 +628,14 @@ public sealed class Game1 : Game
                 Send(source, target, Math.Max(1, (int)(source.Troops * .68f)), _selectedUnitType);
         _selected.Clear();
         _transferMode = false;
+    }
+
+    private void LaunchAllAt(BaseNode target)
+    {
+        foreach (var source in _bases.Where(b => b.Owner == 0 && b != target && b.Troops >= 2).ToArray())
+            Send(source, target, Math.Max(1, (int)(source.Troops * .68f)), _selectedUnitType);
+        _allAttackMode = false;
+        _campaignBanner = 1.8f;
     }
 
     private UnitType ChooseAiUnitType(int faction)
@@ -627,7 +665,8 @@ public sealed class Game1 : Game
         }
 
         GraphicsDevice.Clear(new Color(8, 17, 29));
-        var worldTransform = Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0);
+        UpdateScreenLayout();
+        var worldTransform = Matrix.CreateScale(_cameraZoom) * Matrix.CreateTranslation(_cameraOffset.X, _cameraOffset.Y, 0) * ScreenTransform;
         if (_glowTexture != null)
         {
             if (_glowEffect != null)
@@ -767,7 +806,7 @@ public sealed class Game1 : Game
         }
 
         _batch.End();
-        _batch.Begin(samplerState: SamplerState.LinearClamp);
+        _batch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: ScreenTransform);
 
         // Portrait HUD: compact command panels at the top and thumb-friendly controls at the bottom.
         DrawPanel(new Rectangle(14, 16, 132, 66));
@@ -782,8 +821,8 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(476, 16, 230, 66));
         DrawNumber(new Vector2(490, 34), owned, Factions[0], 1.7f);
         DrawTextBars(new Vector2(535, 39), GameLanguage.Get("bases"), new Color(160, 185, 205), .78f);
-        DrawPanel(new Rectangle(14, 94, 132, 46));
-        DrawTextBars(new Vector2(27, 106), "MISSIONS", new Color(255, 211, 100), .82f);        DrawPanel(new Rectangle(520, 94, 186, 46));
+        DrawPanel(new Rectangle(14, 94, 300, 46));
+        DrawTextBars(new Vector2(27, 106), CurrentContinent + "  •  " + GameLanguage.Get("campaign"), new Color(255, 211, 100), .76f);        DrawPanel(new Rectangle(520, 94, 186, 46));
         DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
         DrawPanel(new Rectangle(14, 1060, 692, 82));
         string[] unitLabels = { "INF", "TANK", "ART", "AIR", "NAVY" };
@@ -798,7 +837,7 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(14, 1160, 220, 94));
         DrawTextBars(new Vector2(30, 1188), GameLanguage.Get("attack_hint"), Color.White, .72f);
         DrawPanel(new Rectangle(250, 1160, 220, 94));
-        DrawTextBars(new Vector2(270, 1188), GameLanguage.Get("transfer"), _transferMode ? new Color(255, 211, 100) : Color.White, .85f);
+        DrawTextBars(new Vector2(270, 1188), _allAttackMode ? "TAP ENEMY BASE" : "ATTACK ALL BASES", _allAttackMode ? new Color(255, 211, 100) : Color.White, .78f);
         DrawPanel(new Rectangle(486, 1160, 220, 94));
         var selectedUpgradeBase = _selected.FirstOrDefault(b => b.Owner == 0);
         int nextUpgradeCost = selectedUpgradeBase == null ? 0 : 40 * selectedUpgradeBase.Level;
@@ -812,7 +851,8 @@ public sealed class Game1 : Game
         if (_campaignBanner > 0)
         {
             DrawPanel(new Rectangle(180, 160, 360, 58));
-            DrawTextBars(new Vector2(210, 180), GameLanguage.Get("campaign") + "  " + _level.ToString(), Color.White, 1.05f);
+            DrawTextBars(new Vector2(210, 174), CurrentContinent, new Color(255, 211, 100), .9f);
+            DrawTextBars(new Vector2(210, 195), GameLanguage.Get("campaign") + "  " + _level.ToString(), Color.White, .78f);
         }
         if (_defeat)
         {
@@ -907,7 +947,8 @@ public sealed class Game1 : Game
     private void DrawWelcomeScreen()
     {
         GraphicsDevice.Clear(new Color(4, 9, 19));
-        _batch.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
+        UpdateScreenLayout();
+        _batch.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp, transformMatrix: ScreenTransform);
 
         // Vertical cinematic intro: orbiting lights converge on the gold title.
         for (int x = 0; x < 720; x += 40)
@@ -957,6 +998,7 @@ public sealed class Game1 : Game
         float barWidth = 300 * Math.Clamp(_introTimer / 6.4f, 0f, 1f);
         DrawRect(new Rectangle(210, 1080, 300, 4), new Color(42, 68, 88));
         DrawRect(new Rectangle(210, 1080, (int)barWidth, 4), new Color(255, 195, 83));
+        DrawTextBars(new Vector2(245, 900), CurrentContinent + "  •  CONTINENT CAMPAIGN", new Color(255, 211, 100), .78f);
         _batch.End();
     }
 
