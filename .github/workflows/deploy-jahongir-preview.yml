@@ -21,16 +21,27 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Export Godot project for web
+      - name: Install Godot 4.3 and web export templates
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl -L --fail --silent --show-error https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          curl -L --fail --silent --show-error https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o "$RUNNER_TEMP/templates.tpz"
+          mkdir -p "$RUNNER_TEMP/template-unpack"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/template-unpack"
+          cp -R "$RUNNER_TEMP/template-unpack/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Import and export Godot project for web
         run: |
           mkdir -p public/jahongir
-          godot --headless --path jahongir-godot --export-release "Web" public/jahongir/index.html
+          Godot_v4.3-stable_linux.x86_64 --headless --editor --path jahongir-godot --quit
+          Godot_v4.3-stable_linux.x86_64 --headless --path jahongir-godot --export-release "Web" "$GITHUB_WORKSPACE/public/jahongir/index.html"
           test -s public/jahongir/index.html
           touch public/.nojekyll
 
