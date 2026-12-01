@@ -37,6 +37,7 @@ public sealed class Game1 : Game
     private bool _transferMode;
     private float _energy = 120f;
     private int _upgradeLevel = 1;
+    private UnitType _selectedUnitType = UnitType.Infantry;
     private float _introTimer;
     private bool _introComplete;
     private Texture2D? _welcomeLineTexture;
@@ -184,7 +185,7 @@ public sealed class Game1 : Game
         {
             Vector2 delta = army.Target.Position - army.Position;
             float distance = delta.Length();
-            float speed = Math.Min(430f, 155f + distance * .55f);
+            float speed = Math.Min(430f, (155f + distance * .55f) * army.SpeedMultiplier);
             float step = Math.Min(distance, speed * dt);
             if (distance <= Math.Max(step, 2.5f))
             {
@@ -207,7 +208,7 @@ public sealed class Game1 : Game
 
         _impacts.Add(new ImpactEffect(target.Position, army.Owner));
         SpawnExplosion(target.Position, army.Owner, Math.Clamp(army.Count / 12, 8, 24));
-        target.Troops -= army.Count;
+        target.Troops -= army.Count * army.AttackMultiplier;
         if (target.Troops < 0)
         {
             target.Owner = army.Owner;
@@ -235,7 +236,7 @@ public sealed class Game1 : Game
             var target = _bases.Where(b => b.Owner != faction)
                 .OrderBy(b => (b.Owner == -1 ? -12f : 0f) + b.Troops + Vector2.Distance(b.Position, source.Position) * .018f)
                 .FirstOrDefault();
-            if (target != null) Send(source, target, (int)(source.Troops * .48f));
+            if (target != null) Send(source, target, (int)(source.Troops * .48f), ChooseAiUnitType(faction));
         }
     }
 
@@ -347,6 +348,12 @@ public sealed class Game1 : Game
                 _level = 1; _energy = 120f; _upgradeLevel = 1;
                 CreateLevel(_level); SaveProgress(); continue;
             }
+            if (p.Y >= 1060 && p.Y <= 1142)
+            {
+                int unitIndex = Math.Clamp((int)((p.X - 14) / 139f), 0, 4);
+                _selectedUnitType = (UnitType)unitIndex;
+                continue;
+            }
             if (p.Y >= 96 && p.Y <= 150 && p.X >= 520)
             {
                 SetCameraZoom(_cameraZoom + (p.X >= 620 ? .15f : -.15f));
@@ -407,16 +414,21 @@ public sealed class Game1 : Game
     {
         foreach (var source in _selected.ToArray())
             if (source.Owner == 0 && source != target && source.Troops >= 2)
-                Send(source, target, Math.Max(1, (int)(source.Troops * .68f)));
+                Send(source, target, Math.Max(1, (int)(source.Troops * .68f)), _selectedUnitType);
         _selected.Clear();
         _transferMode = false;
     }
 
-    private void Send(BaseNode from, BaseNode to, int amount)
+    private UnitType ChooseAiUnitType(int faction)
+    {
+        return (UnitType)((_level + faction * 2) % 5);
+    }
+
+    private void Send(BaseNode from, BaseNode to, int amount, UnitType unitType)
     {
         amount = Math.Clamp(amount, 1, Math.Max(1, (int)from.Troops - 1));
         from.Troops -= amount;
-        _armies.Add(new Army(from.Position, to, from.Owner, amount));
+        _armies.Add(new Army(from.Position, to, from.Owner, amount, unitType));
         // Brief launch flash and trail particles make simultaneous multi-base orders readable.
         SpawnExplosion(from.Position, from.Owner, 5);
         _impacts.Add(new ImpactEffect(from.Position, from.Owner));
@@ -580,7 +592,15 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(520, 94, 186, 46));
         DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
         DrawPanel(new Rectangle(14, 1060, 692, 82));
-        DrawTextBars(new Vector2(34, 1085), "SELECT 2-3 BASES  →  TAP ENEMY TO ATTACK TOGETHER", new Color(255, 220, 139), .68f);
+        string[] unitLabels = { "INF", "TANK", "ART", "AIR", "NAVY" };
+        for (int i = 0; i < unitLabels.Length; i++)
+        {
+            int x = 18 + i * 139;
+            bool activeUnit = (int)_selectedUnitType == i;
+            DrawPanel(new Rectangle(x, 1068, 132, 64));
+            DrawTextBars(new Vector2(x + 8, 1090), unitLabels[i], activeUnit ? new Color(255, 211, 100) : new Color(195, 211, 224), .9f);
+            if (activeUnit) DrawRect(new Rectangle(x + 8, 1123, 116, 3), new Color(255, 195, 83));
+        }
         DrawPanel(new Rectangle(14, 1160, 220, 94));
         DrawTextBars(new Vector2(30, 1188), GameLanguage.Get("attack_hint"), Color.White, .72f);
         DrawPanel(new Rectangle(250, 1160, 220, 94));
@@ -843,10 +863,37 @@ public sealed class Game1 : Game
             DrawCircle(trailPoint, Math.Max(2, 5 - i / 2), new Color((int)faction.R, (int)faction.G, (int)faction.B, trailAlpha));
             if (i <= 2) DrawCircle(trailPoint - direction * 3, 2, new Color(190, 215, 230, (int)(65 * exhaustPulse)));
         }
-        // Lead armoured carrier and two escort vehicles.
-        DrawVehicle(army.Position, direction, faction, 1f);
-        DrawVehicle(rear + side * 8, direction, faction, .68f);
-        DrawVehicle(rear - side * 8, direction, faction, .68f);
+        // Distinct silhouettes make each troop class recognizable in motion.
+        switch (army.Type)
+        {
+            case UnitType.Infantry:
+                DrawCircle(army.Position, 7, faction);
+                DrawCircle(rear + side * 7, 5, faction);
+                DrawCircle(rear - side * 7, 5, faction);
+                DrawLine(army.Position, army.Position + direction * 13, new Color(220, 235, 243), 3);
+                break;
+            case UnitType.Tank:
+                DrawVehicle(army.Position, direction, faction, 1.15f);
+                DrawVehicle(rear + side * 8, direction, faction, .72f);
+                break;
+            case UnitType.Artillery:
+                DrawVehicle(army.Position, direction, faction, 1f);
+                DrawLine(army.Position, army.Position + direction * 24, new Color(225, 220, 195), 5);
+                DrawCircle(rear, 5, new Color(190, 200, 210));
+                break;
+            case UnitType.Aircraft:
+                DrawLine(army.Position - direction * 15, army.Position + direction * 18, faction, 6);
+                DrawLine(army.Position - direction * 2 + side * 15, army.Position - direction * 2 - side * 15, faction, 5);
+                DrawLine(army.Position - direction * 13 + side * 8, army.Position - direction * 13 - side * 8, new Color(220, 235, 243), 3);
+                break;
+            case UnitType.Navy:
+                DrawLine(army.Position - direction * 17 + side * 8, army.Position + direction * 17 + side * 8, faction, 5);
+                DrawLine(army.Position - direction * 17 - side * 8, army.Position + direction * 17 - side * 8, faction, 5);
+                DrawLine(army.Position - direction * 17 + side * 8, army.Position - direction * 17 - side * 8, faction, 5);
+                DrawLine(army.Position + direction * 17 + side * 8, army.Position + direction * 17 - side * 8, faction, 5);
+                DrawCircle(army.Position, 5, new Color(220, 235, 243));
+                break;
+        }
         DrawNumber(army.Position + new Vector2(12, -17), army.Count, Color.White, .82f);
     }
 
@@ -991,13 +1038,34 @@ public sealed class Game1 : Game
         public ImpactEffect(Vector2 position, int owner) { Position = position; Owner = owner; }
     }
 
+    private enum UnitType { Infantry, Tank, Artillery, Aircraft, Navy }
+
     private sealed class Army
     {
         public Vector2 Position { get; set; }
         public BaseNode Target { get; }
         public int Owner { get; }
         public int Count { get; }
-        public Army(Vector2 position, BaseNode target, int owner, int count)
-        { Position = position; Target = target; Owner = owner; Count = count; }
+        public UnitType Type { get; }
+        public float SpeedMultiplier => Type switch
+        {
+            UnitType.Infantry => 1.0f,
+            UnitType.Tank => .82f,
+            UnitType.Artillery => .68f,
+            UnitType.Aircraft => 1.55f,
+            UnitType.Navy => .92f,
+            _ => 1f
+        };
+        public float AttackMultiplier => Type switch
+        {
+            UnitType.Infantry => 1.0f,
+            UnitType.Tank => 1.45f,
+            UnitType.Artillery => 1.75f,
+            UnitType.Aircraft => 1.25f,
+            UnitType.Navy => 1.15f,
+            _ => 1f
+        };
+        public Army(Vector2 position, BaseNode target, int owner, int count, UnitType type)
+        { Position = position; Target = target; Owner = owner; Count = count; Type = type; }
     }
 }
