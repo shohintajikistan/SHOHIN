@@ -120,7 +120,6 @@ public sealed class Game1 : Game
         _transferMode = false;
         _energy += 35f;
         _campaignBanner = 3f;
-        _missionCaptures = 0;
         _showCampaign = false;
 
         int count = Math.Min(26 + level * 2, 64);
@@ -154,7 +153,7 @@ public sealed class Game1 : Game
     {
         if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed)
         {
-            if (_defeat) { _level = 1; CreateLevel(_level); }
+            if (_defeat) { _level = 1; _missionCaptures = 0; CreateLevel(_level); }
             else _paused = !_paused;
         }
         float dt = Math.Min(.05f, (float)gameTime.ElapsedGameTime.TotalSeconds);
@@ -194,6 +193,7 @@ public sealed class Game1 : Game
         {
             CompleteCampaignMission();
             _level++;
+            _missionCaptures = 0;
             CreateLevel(_level);
             SaveProgress();
         }
@@ -454,7 +454,7 @@ public sealed class Game1 : Game
             Vector2 p = touch.Position;
             if (_defeat)
             {
-                _level = 1; _energy = 120f; _upgradeLevel = 1;
+                _level = 1; _energy = 120f; _upgradeLevel = 1; _missionCaptures = 0;
                 CreateLevel(_level); SaveProgress(); continue;
             }
             if (_showCampaign)
