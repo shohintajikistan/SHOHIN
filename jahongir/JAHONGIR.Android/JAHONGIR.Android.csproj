@@ -5,12 +5,12 @@
     <RootNamespace>JAHONGIR</RootNamespace>
     <ApplicationId>com.shohin.jahongir</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.4.1" />
+    <AndroidAsset Include="wwwroot/**/*" />
   </ItemGroup>
 </Project>
