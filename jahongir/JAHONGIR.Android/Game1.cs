@@ -39,6 +39,7 @@ public sealed class Game1 : Game
     private int _upgradeLevel = 1;
     private readonly int[] _provinceOwners = Enumerable.Repeat(-1, 6).ToArray();
     private readonly Color[] _provinceTint = Enumerable.Repeat(new Color(76, 103, 83), 6).ToArray();
+    private readonly Texture2D?[] _provinceMasks = new Texture2D?[6];
     private float _provinceTimer;
     private UnitType _selectedUnitType = UnitType.Infantry;
     private float _introTimer;
@@ -93,6 +94,8 @@ public sealed class Game1 : Game
         _batch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        for (int province = 0; province < _provinceMasks.Length; province++)
+            _provinceMasks[province] = CreateProvinceMask(province);
         _glowTexture = CreateGlowTexture(64);
         try
         {
@@ -426,7 +429,6 @@ public sealed class Game1 : Game
         _cameraOffset = screenCenter - worldCenter * _cameraZoom;
         ClampCamera();
     }
-
     private void ClampCamera()
     {
         float minX = 720f - WorldWidth * _cameraZoom;
@@ -716,23 +718,18 @@ public sealed class Game1 : Game
         // World landmarks: cities, fortified capitals, ports and distinct biome clusters.
         DrawWorldLandmarks();
 
-        // Large tactical field: clean background, fine grid and connected base routes.
-        // Six strategic provinces gradually blend toward the colors of the factions taking their bases.
+        // Irregular, individually tinted province masks: no rectangular territory overlays.
         for (int province = 0; province < 6; province++)
         {
             int px = (province % 3) * 240;
             int py = (province / 3) * 800;
-            Color tint = _provinceTint[province];
-            DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color((int)tint.R, (int)tint.G, (int)tint.B, 72));
-            DrawRect(new Rectangle(px, py, 240, 2), new Color(125, 157, 178, 90));
-            DrawRect(new Rectangle(px, py + 798, 240, 2), new Color(125, 157, 178, 90));
-            DrawRect(new Rectangle(px, py, 2, 800), new Color(125, 157, 178, 90));
-            DrawRect(new Rectangle(px + 238, py, 2, 800), new Color(125, 157, 178, 90));
+            if (_provinceMasks[province] != null)
+                _batch.Draw(_provinceMasks[province]!, new Rectangle(px, py, 240, 800), _provinceTint[province]);
+            Vector2[] outline = GetProvinceOutline(province);
+            Color edge = Color.Lerp(new Color(145, 177, 184, 65), _provinceTint[province], .38f);
+            for (int i = 0; i < outline.Length; i++)
+                DrawLine(outline[i] + new Vector2(px, py), outline[(i + 1) % outline.Length] + new Vector2(px, py), edge, 2);
         }
-        for (int x = 0; x < (int)WorldWidth; x += 40)
-            DrawRect(new Rectangle(x, 0, 1, (int)WorldHeight), new Color(24, 42, 58, 120));
-        for (int y = 0; y < (int)WorldHeight; y += 40)
-            DrawRect(new Rectangle(0, y, (int)WorldWidth, 1), new Color(24, 42, 58, 120));
 
         for (int i = 0; i < _bases.Count; i++)
         {
@@ -786,8 +783,7 @@ public sealed class Game1 : Game
         DrawNumber(new Vector2(490, 34), owned, Factions[0], 1.7f);
         DrawTextBars(new Vector2(535, 39), GameLanguage.Get("bases"), new Color(160, 185, 205), .78f);
         DrawPanel(new Rectangle(14, 94, 132, 46));
-        DrawTextBars(new Vector2(27, 106), "MISSIONS", new Color(255, 211, 100), .82f);
-        DrawPanel(new Rectangle(520, 94, 186, 46));
+        DrawTextBars(new Vector2(27, 106), "MISSIONS", new Color(255, 211, 100), .82f);        DrawPanel(new Rectangle(520, 94, 186, 46));
         DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
         DrawPanel(new Rectangle(14, 1060, 692, 82));
         string[] unitLabels = { "INF", "TANK", "ART", "AIR", "NAVY" };
@@ -993,6 +989,62 @@ public sealed class Game1 : Game
             DrawRect(new Rectangle((int)center.X - half, (int)center.Y + y, Math.Max(1, half * 2), 2), color);
         }
     }
+    // Six organic map regions. Each mask is rasterized once and tinted smoothly as ownership changes.
+    private static Vector2[] GetProvinceOutline(int province)
+    {
+        return province switch
+        {
+            0 => new[] { new Vector2(12,55), new Vector2(48,25), new Vector2(105,38), new Vector2(158,18), new Vector2(224,48), new Vector2(211,126), new Vector2(235,205), new Vector2(214,284), new Vector2(232,365), new Vector2(205,438), new Vector2(230,525), new Vector2(202,608), new Vector2(225,700), new Vector2(178,778), new Vector2(103,755), new Vector2(35,790), new Vector2(8,718), new Vector2(25,640), new Vector2(6,555), new Vector2(29,470), new Vector2(9,385), new Vector2(27,300), new Vector2(5,215), new Vector2(28,132) },
+            1 => new[] { new Vector2(20,35), new Vector2(92,15), new Vector2(148,42), new Vector2(220,22), new Vector2(236,100), new Vector2(213,180), new Vector2(237,260), new Vector2(218,345), new Vector2(232,425), new Vector2(207,510), new Vector2(234,595), new Vector2(210,685), new Vector2(224,765), new Vector2(145,785), new Vector2(82,760), new Vector2(18,790), new Vector2(4,710), new Vector2(24,625), new Vector2(5,540), new Vector2(26,455), new Vector2(7,370), new Vector2(27,285), new Vector2(8,200), new Vector2(30,115) },
+            2 => new[] { new Vector2(15,45), new Vector2(72,18), new Vector2(135,35), new Vector2(193,16), new Vector2(229,62), new Vector2(213,145), new Vector2(235,225), new Vector2(211,310), new Vector2(232,395), new Vector2(209,480), new Vector2(235,565), new Vector2(210,650), new Vector2(228,735), new Vector2(164,785), new Vector2(100,760), new Vector2(30,790), new Vector2(6,720), new Vector2(26,635), new Vector2(5,550), new Vector2(27,465), new Vector2(7,380), new Vector2(28,295), new Vector2(6,210), new Vector2(29,125) },
+            3 => new[] { new Vector2(18,25), new Vector2(75,45), new Vector2(145,17), new Vector2(220,40), new Vector2(235,120), new Vector2(210,205), new Vector2(233,290), new Vector2(208,375), new Vector2(230,460), new Vector2(207,545), new Vector2(234,630), new Vector2(205,715), new Vector2(174,785), new Vector2(98,760), new Vector2(27,790), new Vector2(5,710), new Vector2(25,625), new Vector2(6,540), new Vector2(28,455), new Vector2(8,370), new Vector2(29,285), new Vector2(7,200), new Vector2(30,115) },
+            4 => new[] { new Vector2(10,42), new Vector2(65,15), new Vector2(132,38), new Vector2(195,16), new Vector2(228,70), new Vector2(212,155), new Vector2(235,240), new Vector2(210,325), new Vector2(233,410), new Vector2(207,495), new Vector2(231,580), new Vector2(211,665), new Vector2(225,750), new Vector2(155,785), new Vector2(88,760), new Vector2(20,790), new Vector2(5,715), new Vector2(27,630), new Vector2(6,545), new Vector2(28,460), new Vector2(7,375), new Vector2(29,290), new Vector2(8,205), new Vector2(30,120) },
+            _ => new[] { new Vector2(18,32), new Vector2(82,16), new Vector2(145,40), new Vector2(218,18), new Vector2(236,95), new Vector2(213,180), new Vector2(235,265), new Vector2(211,350), new Vector2(232,435), new Vector2(208,520), new Vector2(235,605), new Vector2(208,690), new Vector2(224,770), new Vector2(150,785), new Vector2(83,758), new Vector2(16,790), new Vector2(5,710), new Vector2(27,625), new Vector2(7,540), new Vector2(28,455), new Vector2(7,370), new Vector2(29,285), new Vector2(8,200), new Vector2(30,115) }
+        };
+    }
+
+    private Texture2D CreateProvinceMask(int province)
+    {
+        const int width = 240;
+        const int height = 800;
+        Vector2[] polygon = GetProvinceOutline(province);
+        var pixels = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                bool inside = false;
+                for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+                {
+                    Vector2 a = polygon[i];
+                    Vector2 b = polygon[j];
+                    if (((a.Y > y) != (b.Y > y)) &&
+                        (x < (b.X - a.X) * (y - a.Y) / ((b.Y - a.Y) + .0001f) + a.X))
+                        inside = !inside;
+                }
+                if (inside)
+                {
+                    // A soft alpha ramp at the edge avoids a harsh, blocky paint boundary.
+                    int edgeFade = 150;
+                    for (int i = 0; i < polygon.Length; i++)
+                    {
+                        Vector2 a = polygon[i];
+                        Vector2 b = polygon[(i + 1) % polygon.Length];
+                        Vector2 ab = b - a;
+                        float lengthSq = Math.Max(.001f, ab.LengthSquared());
+                        float t = Math.Clamp(Vector2.Dot(new Vector2(x, y) - a, ab) / lengthSq, 0f, 1f);
+                        float distance = Vector2.Distance(new Vector2(x, y), a + ab * t);
+                        if (distance < 2.5f) edgeFade = Math.Min(edgeFade, (int)(150 * distance / 2.5f));
+                    }
+                    pixels[y * width + x] = new Color(255, 255, 255, edgeFade);
+                }
+            }
+        }
+        var texture = new Texture2D(GraphicsDevice, width, height);
+        texture.SetData(pixels);
+        return texture;
+    }
+
 
     private void DrawRing(Vector2 center, int radius, Color color, int thickness)
     {
