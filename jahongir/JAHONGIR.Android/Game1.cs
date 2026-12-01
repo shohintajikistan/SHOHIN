@@ -362,9 +362,9 @@ public sealed class Game1 : Game
     private void CompleteCampaignMission()
     {
         _campaignWins++;
-        _campaignMedals++;
         int baseReward = 75 + _level * 15;
         bool objectiveComplete = _missionCaptures >= CurrentMissionTarget;
+        if (objectiveComplete) _campaignMedals++;
         int bonus = objectiveComplete ? 50 + _level * 5 : 0;
         _energy += baseReward + bonus;
         _campaignBanner = 3.5f;
@@ -384,7 +384,7 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(55, 585, 610, 150));
         DrawTextBars(new Vector2(82, 610), "VICTORY REWARD", new Color(255, 211, 100), .9f);
         DrawTextBars(new Vector2(82, 653), "+" + (75 + _level * 15) + " ENERGY  |  BONUS +" + (50 + _level * 5), Color.White, .78f);
-        DrawTextBars(new Vector2(82, 694), "Bonus requires completing the capture objective", new Color(165, 194, 213), .66f);
+        DrawTextBars(new Vector2(82, 694), "Medal + bonus require completing the capture objective", new Color(165, 194, 213), .66f);
         DrawTextBars(new Vector2(75, 790), "CAMPAIGN RECORD", new Color(255, 211, 100), .9f);
         DrawTextBars(new Vector2(82, 840), "Victories: " + _campaignWins + "     Medals: " + _campaignMedals, Color.White, .86f);
         DrawTextBars(new Vector2(82, 900), "Mission progress and campaign record are saved", new Color(165, 194, 213), .68f);
