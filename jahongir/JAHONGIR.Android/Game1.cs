@@ -44,10 +44,10 @@ public sealed class Game1 : Game
     private Texture2D? _brandTexture;
     private bool _showSettings;
     private readonly Dictionary<string, Texture2D> _hudTextCache = new();
-    private const float WorldWidth = 1920f;
-    private const float WorldHeight = 1080f;
+    private const float WorldWidth = 720f;
+    private const float WorldHeight = 1600f;
     private float _cameraZoom = 1f;
-    private Vector2 _cameraOffset = new(-320f, -180f);
+    private Vector2 _cameraOffset = new(0f, -160f);
 
     private static readonly Color[] Factions =
     {
@@ -58,8 +58,8 @@ public sealed class Game1 : Game
     {
         _graphics = new GraphicsDeviceManager(this);
         _graphics.IsFullScreen = true;
-        _graphics.PreferredBackBufferWidth = 1280;
-        _graphics.PreferredBackBufferHeight = 720;
+        _graphics.PreferredBackBufferWidth = 720;
+        _graphics.PreferredBackBufferHeight = 1280;
         Content.RootDirectory = "Content";
         IsMouseVisible = false;
         Window.AllowUserResizing = false;
@@ -90,9 +90,9 @@ public sealed class Game1 : Game
             // Keep the additive texture glow as a safe fallback on devices where shader loading fails.
             _glowEffect = null;
         }
-        _welcomeLineTexture = CreateAndroidTextTexture("Добро пожаловать в игру", 1080, 110, 54);
-        _titleTexture = CreateAndroidTextTexture("JAHONGIR", 1000, 190, 146);
-        _brandTexture = CreateAndroidTextTexture("ОТ SHOHIN TAJIKISTAN", 900, 100, 48);
+        _welcomeLineTexture = CreateAndroidTextTexture("Добро пожаловать", 680, 110, 58);
+        _titleTexture = CreateAndroidTextTexture("JAHONGIR", 700, 190, 132);
+        _brandTexture = CreateAndroidTextTexture("By SHOHIN TAJIKISTAN", 680, 100, 42);
     }
 
     private void CreateLevel(int level)
@@ -107,8 +107,8 @@ public sealed class Game1 : Game
         _energy += 35f;
         _campaignBanner = 3f;
 
-        int count = Math.Min(48 + level * 3, 96);
-        int enemyCount = Math.Min(1 + level / 3, 3);
+        int count = Math.Min(26 + level * 2, 64);
+        int enemyCount = Math.Min(2 + level / 4, 3);
         var points = new List<Vector2>();
         // Keep bases separated so every level remains readable on a phone.
         for (int i = 0; i < count; i++)
@@ -116,23 +116,22 @@ public sealed class Game1 : Game
             Vector2 p = Vector2.Zero;
             for (int attempt = 0; attempt < 90; attempt++)
             {
-                p = new Vector2(110 + (float)_random.NextDouble() * 1700,
-                               110 + (float)_random.NextDouble() * 860);
-                if (points.All(old => Vector2.DistanceSquared(old, p) > 88 * 88)) break;
+                p = new Vector2(70 + (float)_random.NextDouble() * 580,
+                               150 + (float)_random.NextDouble() * 1300);
+                if (points.All(old => Vector2.DistanceSquared(old, p) > 104 * 104)) break;
             }
             points.Add(p);
         }
 
-        int playerCount = Math.Min(5, Math.Max(3, 2 + level / 4));
-        for (int i = 0; i < playerCount; i++)
-            _bases.Add(new BaseNode(points[i], 0, 34 + level * 2 - i * 4, 1.25f));
+        int playerCount = 1;
+        _bases.Add(new BaseNode(new Vector2(360, 1370), 0, 42 + level * 2, 1.35f));
         for (int e = 0; e < enemyCount; e++)
         {
-            int index = count - 1 - e;
-            _bases.Add(new BaseNode(points[index], e + 1, 38 + level * 3, 1.25f + level * .025f));
+            Vector2 enemyPosition = e == 0 ? new Vector2(245, 260) : new Vector2(475, 410);
+            _bases.Add(new BaseNode(enemyPosition, e + 1, 24 + level * 2, 1.05f + level * .02f));
         }
-        for (int i = playerCount; i < count - enemyCount; i++)
-            _bases.Add(new BaseNode(points[i], -1, 12 + level / 2, .9f + (float)_random.NextDouble() * .4f));
+        for (int i = 0; i < count - enemyCount - 1; i++)
+            _bases.Add(new BaseNode(points[i], -1, 9 + level / 3, .82f + (float)_random.NextDouble() * .25f));
     }
 
     protected override void Update(GameTime gameTime)
@@ -185,8 +184,9 @@ public sealed class Game1 : Game
         {
             Vector2 delta = army.Target.Position - army.Position;
             float distance = delta.Length();
-            float step = 245f * dt;
-            if (distance <= step)
+            float speed = Math.Min(430f, 155f + distance * .55f);
+            float step = Math.Min(distance, speed * dt);
+            if (distance <= Math.Max(step, 2.5f))
             {
                 ResolveBattle(army);
                 _armies.Remove(army);
@@ -282,7 +282,7 @@ public sealed class Game1 : Game
 
     private void SetCameraZoom(float zoom)
     {
-        Vector2 screenCenter = new(640f, 360f);
+        Vector2 screenCenter = new(360f, 640f);
         Vector2 worldCenter = (screenCenter - _cameraOffset) / _cameraZoom;
         _cameraZoom = Math.Clamp(zoom, .65f, 1.8f);
         _cameraOffset = screenCenter - worldCenter * _cameraZoom;
@@ -291,8 +291,8 @@ public sealed class Game1 : Game
 
     private void ClampCamera()
     {
-        float minX = 1280f - WorldWidth * _cameraZoom;
-        float minY = 720f - WorldHeight * _cameraZoom;
+        float minX = 720f - WorldWidth * _cameraZoom;
+        float minY = 1280f - WorldHeight * _cameraZoom;
         _cameraOffset.X = minX > 0 ? minX * .5f : Math.Clamp(_cameraOffset.X, minX, 0f);
         _cameraOffset.Y = minY > 0 ? minY * .5f : Math.Clamp(_cameraOffset.Y, minY, 0f);
     }
@@ -347,23 +347,23 @@ public sealed class Game1 : Game
                 _level = 1; _energy = 120f; _upgradeLevel = 1;
                 CreateLevel(_level); SaveProgress(); continue;
             }
-            if (p.Y >= 95 && p.Y <= 145 && p.X >= 1110)
+            if (p.Y >= 96 && p.Y <= 150 && p.X >= 520)
             {
-                SetCameraZoom(_cameraZoom + (p.X >= 1180 ? .15f : -.15f));
+                SetCameraZoom(_cameraZoom + (p.X >= 620 ? .15f : -.15f));
                 continue;
             }
-            if (p.Y < 95 && p.X >= 490 && p.X <= 720) { _showSettings = !_showSettings; continue; }
+            if (p.Y < 90 && p.X >= 175 && p.X <= 340) { _showSettings = !_showSettings; continue; }
             if (_showSettings)
             {
-                if (p.X >= 280 && p.X <= 1000 && p.Y >= 155 && p.Y < 595)
+                if (p.X >= 35 && p.X <= 685 && p.Y >= 250 && p.Y < 1050)
                 {
-                    int languageIndex = Math.Clamp((int)((p.Y - 165) / 42), 0, GameLanguage.Languages.Length - 1);
+                    int languageIndex = Math.Clamp((int)((p.Y - 310) / 62), 0, GameLanguage.Languages.Length - 1);
                     GameLanguage.Set(GameLanguage.Languages[languageIndex].Code);
                 }
                 _showSettings = false;
                 continue;
             }
-            if (p.Y >= 620 && p.X >= 940)
+            if (p.Y >= 1160 && p.X >= 470)
             {
                 int cost = 40 * _upgradeLevel;
                 if (_energy < cost) { _campaignBanner = 1.2f; continue; }
@@ -371,7 +371,7 @@ public sealed class Game1 : Game
                 foreach (var ownedBase in _bases.Where(b => b.Owner == 0)) ownedBase.Production += .22f;
                 SaveProgress(); continue;
             }
-            if (p.Y >= 620 && p.X >= 620 && p.X < 940)
+            if (p.Y >= 1160 && p.X >= 235 && p.X < 470)
             {
                 _transferMode = _selected.Count > 0;
                 continue;
@@ -877,14 +877,14 @@ public sealed class Game1 : Game
 
     private void DrawSettingsPanel()
     {
-        DrawPanel(new Rectangle(280, 125, 720, 480));
-        DrawTextBars(new Vector2(330, 145), GameLanguage.Get("language"), Color.White, 1.15f);
+        DrawPanel(new Rectangle(30, 240, 660, 800));
+        DrawTextBars(new Vector2(65, 270), GameLanguage.Get("language"), Color.White, 1.15f);
         for (int i = 0; i < GameLanguage.Languages.Length; i++)
         {
             var language = GameLanguage.Languages[i];
             bool active = language.Code == GameLanguage.Current;
-            DrawPanel(new Rectangle(320, 190 + i * 42, 640, 38));
-            DrawTextBars(new Vector2(345, 193 + i * 42),
+            DrawPanel(new Rectangle(55, 320 + i * 62, 610, 52));
+            DrawTextBars(new Vector2(80, 330 + i * 62),
                 (active ? "✓  " : "") + language.NativeName, active ? new Color(255, 211, 100) : Color.White, .9f);
         }
     }
