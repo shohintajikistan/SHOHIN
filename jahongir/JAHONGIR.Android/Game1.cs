@@ -51,6 +51,10 @@ public sealed class Game1 : Game
     private int _techEconomy;
     private int _techDefense;
     private int _techSpeed;
+    private bool _showCampaign;
+    private int _missionCaptures;
+    private int _campaignWins;
+    private int _campaignMedals;
     private readonly Dictionary<string, Texture2D> _hudTextCache = new();
     private const float WorldWidth = 720f;
     private const float WorldHeight = 1600f;
@@ -116,6 +120,8 @@ public sealed class Game1 : Game
         _transferMode = false;
         _energy += 35f;
         _campaignBanner = 3f;
+        _missionCaptures = 0;
+        _showCampaign = false;
 
         int count = Math.Min(26 + level * 2, 64);
         int enemyCount = Math.Min(2 + level / 4, 3);
@@ -186,6 +192,7 @@ public sealed class Game1 : Game
         if (!_bases.Any(b => b.Owner == 0) && !_defeat) _defeat = true;
         if (_bases.All(b => b.Owner == 0))
         {
+            CompleteCampaignMission();
             _level++;
             CreateLevel(_level);
             SaveProgress();
@@ -229,6 +236,11 @@ public sealed class Game1 : Game
         target.Troops -= army.Count * army.AttackMultiplier * attackResearch / fortification;
         if (target.Troops < 0)
         {
+            if (army.Owner == 0 && target.Owner != 0)
+            {
+                _missionCaptures++;
+                SaveProgress();
+            }
             target.Owner = army.Owner;
             target.Troops = -target.Troops;
         }
@@ -303,6 +315,12 @@ public sealed class Game1 : Game
             if (values.Length > 4) int.TryParse(values[4], out _techEconomy);
             if (values.Length > 5) int.TryParse(values[5], out _techDefense);
             if (values.Length > 6) int.TryParse(values[6], out _techSpeed);
+            if (values.Length > 7) int.TryParse(values[7], out _missionCaptures);
+            if (values.Length > 8) int.TryParse(values[8], out _campaignWins);
+            if (values.Length > 9) int.TryParse(values[9], out _campaignMedals);
+            _missionCaptures = Math.Clamp(_missionCaptures, 0, 1000);
+            _campaignWins = Math.Clamp(_campaignWins, 0, 1000000);
+            _campaignMedals = Math.Clamp(_campaignMedals, 0, 1000000);
             _techArmy = Math.Clamp(_techArmy, 0, 5);
             _techEconomy = Math.Clamp(_techEconomy, 0, 5);
             _techDefense = Math.Clamp(_techDefense, 0, 5);
@@ -330,10 +348,46 @@ public sealed class Game1 : Game
                 _techArmy.ToString(CultureInfo.InvariantCulture),
                 _techEconomy.ToString(CultureInfo.InvariantCulture),
                 _techDefense.ToString(CultureInfo.InvariantCulture),
-                _techSpeed.ToString(CultureInfo.InvariantCulture)
+                _techSpeed.ToString(CultureInfo.InvariantCulture),
+                _missionCaptures.ToString(CultureInfo.InvariantCulture),
+                _campaignWins.ToString(CultureInfo.InvariantCulture),
+                _campaignMedals.ToString(CultureInfo.InvariantCulture)
             });
         }
         catch { }
+    }
+
+    private int CurrentMissionTarget => Math.Min(3 + _level / 2, 12);
+
+    private void CompleteCampaignMission()
+    {
+        _campaignWins++;
+        _campaignMedals++;
+        int baseReward = 75 + _level * 15;
+        bool objectiveComplete = _missionCaptures >= CurrentMissionTarget;
+        int bonus = objectiveComplete ? 50 + _level * 5 : 0;
+        _energy += baseReward + bonus;
+        _campaignBanner = 3.5f;
+    }
+
+    private void DrawCampaignPanel()
+    {
+        DrawPanel(new Rectangle(30, 240, 660, 800));
+        DrawTextBars(new Vector2(65, 270), "CAMPAIGN MISSIONS", new Color(255, 211, 100), 1.12f);
+        DrawTextBars(new Vector2(575, 270), "CLOSE X", Color.White, .72f);
+        DrawPanel(new Rectangle(55, 350, 610, 210));
+        DrawTextBars(new Vector2(82, 378), "MISSION " + _level + "  /  CONQUEST", Color.White, .92f);
+        DrawTextBars(new Vector2(82, 430), "Capture " + CurrentMissionTarget + " enemy or neutral bases", new Color(180, 205, 220), .76f);
+        DrawTextBars(new Vector2(82, 474), "Progress  " + Math.Min(_missionCaptures, CurrentMissionTarget) + " / " + CurrentMissionTarget, new Color(255, 211, 100), .9f);
+        DrawRect(new Rectangle(82, 520, 520, 10), new Color(35, 53, 68));
+        DrawRect(new Rectangle(82, 520, (int)(520f * Math.Clamp(_missionCaptures / (float)CurrentMissionTarget, 0f, 1f)), 10), new Color(71, 190, 133));
+        DrawPanel(new Rectangle(55, 585, 610, 150));
+        DrawTextBars(new Vector2(82, 610), "VICTORY REWARD", new Color(255, 211, 100), .9f);
+        DrawTextBars(new Vector2(82, 653), "+" + (75 + _level * 15) + " ENERGY  |  BONUS +" + (50 + _level * 5), Color.White, .78f);
+        DrawTextBars(new Vector2(82, 694), "Bonus requires completing the capture objective", new Color(165, 194, 213), .66f);
+        DrawTextBars(new Vector2(75, 790), "CAMPAIGN RECORD", new Color(255, 211, 100), .9f);
+        DrawTextBars(new Vector2(82, 840), "Victories: " + _campaignWins + "     Medals: " + _campaignMedals, Color.White, .86f);
+        DrawTextBars(new Vector2(82, 900), "Mission progress and campaign record are saved", new Color(165, 194, 213), .68f);
     }
 
     private void SetCameraZoom(float zoom)
@@ -402,6 +456,18 @@ public sealed class Game1 : Game
             {
                 _level = 1; _energy = 120f; _upgradeLevel = 1;
                 CreateLevel(_level); SaveProgress(); continue;
+            }
+            if (_showCampaign)
+            {
+                if (p.X > 540 && p.Y < 330) _showCampaign = false;
+                continue;
+            }
+            if (p.Y >= 94 && p.Y <= 145 && p.X >= 14 && p.X <= 146)
+            {
+                _showCampaign = true;
+                _showSettings = false;
+                _showTechTree = false;
+                continue;
             }
             if (p.Y >= 1060 && p.Y <= 1142)
             {
@@ -690,6 +756,8 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(476, 16, 230, 66));
         DrawNumber(new Vector2(490, 34), owned, Factions[0], 1.7f);
         DrawTextBars(new Vector2(535, 39), GameLanguage.Get("bases"), new Color(160, 185, 205), .78f);
+        DrawPanel(new Rectangle(14, 94, 132, 46));
+        DrawTextBars(new Vector2(27, 106), "MISSIONS", new Color(255, 211, 100), .82f);
         DrawPanel(new Rectangle(520, 94, 186, 46));
         DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
         DrawPanel(new Rectangle(14, 1060, 692, 82));
@@ -714,6 +782,7 @@ public sealed class Game1 : Game
 
         if (_showSettings) DrawSettingsPanel();
         if (_showTechTree) DrawTechTreePanel();
+        if (_showCampaign) DrawCampaignPanel();
 
         if (_campaignBanner > 0)
         {
