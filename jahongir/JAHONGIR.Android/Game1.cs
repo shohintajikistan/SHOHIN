@@ -683,6 +683,9 @@ public sealed class Game1 : Game
         DrawLine(new Vector2(245, 760), new Vector2(380, 835), new Color(48, 142, 177, 175), 8);
         DrawLine(new Vector2(380, 835), new Vector2(555, 900), new Color(48, 142, 177, 175), 8);
 
+        // World landmarks: cities, fortified capitals, ports and distinct biome clusters.
+        DrawWorldLandmarks();
+
         // Large tactical field: clean background, fine grid and connected base routes.
         // Six strategic provinces: ownership is determined by control of local bases.
         for (int province = 0; province < 6; province++)
@@ -975,6 +978,98 @@ public sealed class Game1 : Game
         }
     }
     // Industrial command-centre art built from layered metal plates and illuminated details.
+    private void DrawWorldLandmarks()
+    {
+        // Dense forest belts on the western and eastern continents.
+        foreach (var p in new[] {
+            new Vector2(112, 320), new Vector2(145, 350), new Vector2(175, 385),
+            new Vector2(530, 320), new Vector2(570, 355), new Vector2(548, 420),
+            new Vector2(505, 1060), new Vector2(540, 1090), new Vector2(565, 1120)
+        })
+        {
+            DrawCircle(p, 17, new Color(27, 68, 48, 185));
+            DrawCircle(p + new Vector2(-3, -4), 9, new Color(76, 126, 75, 210));
+            DrawCircle(p + new Vector2(4, 3), 6, new Color(45, 94, 59, 220));
+        }
+
+        // Desert plateaus and pale rocky highlands.
+        DrawCircle(new Vector2(205, 905), 54, new Color(173, 139, 83, 105));
+        DrawCircle(new Vector2(235, 930), 31, new Color(196, 161, 99, 100));
+        DrawCircle(new Vector2(585, 1070), 48, new Color(171, 139, 92, 95));
+        DrawCircle(new Vector2(555, 1100), 25, new Color(202, 170, 112, 90));
+
+        // Mountain chains use layered peaks so they remain readable when zoomed out.
+        for (int i = 0; i < 7; i++)
+        {
+            Vector2 peak = new(300 + i * 28, 470 + (i % 2) * 25);
+            DrawLine(peak + new Vector2(-17, 15), peak, new Color(67, 79, 82, 220), 7);
+            DrawLine(peak, peak + new Vector2(18, 15), new Color(67, 79, 82, 220), 7);
+            DrawLine(peak + new Vector2(-5, 3), peak, new Color(205, 213, 205, 210), 3);
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            Vector2 peak = new(105 + i * 27, 820 + (i % 2) * 18);
+            DrawLine(peak + new Vector2(-14, 13), peak, new Color(75, 84, 79, 205), 6);
+            DrawLine(peak, peak + new Vector2(15, 13), new Color(75, 84, 79, 205), 6);
+            DrawLine(peak + new Vector2(-4, 3), peak, new Color(205, 213, 205, 190), 2);
+        }
+
+        // City and capital markers.
+        DrawCityLandmark(new Vector2(155, 390), true);
+        DrawCityLandmark(new Vector2(385, 545), true);
+        DrawCityLandmark(new Vector2(565, 445), true);
+        DrawCityLandmark(new Vector2(205, 965), false);
+        DrawCityLandmark(new Vector2(520, 1140), true);
+
+        // Fortresses guard mountain passes and coastal approaches.
+        DrawFortressLandmark(new Vector2(250, 515));
+        DrawFortressLandmark(new Vector2(455, 600));
+        DrawFortressLandmark(new Vector2(610, 505));
+
+        // Small harbours make the island and naval regions visually distinct.
+        DrawPortLandmark(new Vector2(285, 675));
+        DrawPortLandmark(new Vector2(455, 770));
+        DrawPortLandmark(new Vector2(650, 925));
+    }
+
+    private void DrawCityLandmark(Vector2 p, bool capital)
+    {
+        Color stone = capital ? new Color(220, 190, 117, 230) : new Color(177, 190, 194, 210);
+        DrawCircle(p, capital ? 24 : 18, new Color(5, 16, 24, 120));
+        DrawRect(new Rectangle((int)p.X - 13, (int)p.Y - 7, 26, 18), new Color(42, 57, 65));
+        DrawRect(new Rectangle((int)p.X - 9, (int)p.Y - 15, 8, 8), stone);
+        DrawRect(new Rectangle((int)p.X + 2, (int)p.Y - 18, 8, 11), stone);
+        DrawRect(new Rectangle((int)p.X - 4, (int)p.Y - 1, 8, 12), new Color(19, 34, 43));
+        if (capital)
+        {
+            DrawRing(p, 27, new Color(255, 210, 112, 175), 2);
+            DrawLine(p + new Vector2(0, -18), p + new Vector2(0, -31), stone, 2);
+            DrawCircle(p + new Vector2(0, -33), 3, new Color(255, 205, 88));
+        }
+    }
+
+    private void DrawFortressLandmark(Vector2 p)
+    {
+        Color stone = new(153, 169, 174, 220);
+        DrawCircle(p, 21, new Color(5, 16, 24, 115));
+        DrawRect(new Rectangle((int)p.X - 16, (int)p.Y - 10, 32, 22), new Color(52, 67, 75));
+        DrawRect(new Rectangle((int)p.X - 20, (int)p.Y - 19, 9, 15), stone);
+        DrawRect(new Rectangle((int)p.X - 4, (int)p.Y - 24, 9, 20), stone);
+        DrawRect(new Rectangle((int)p.X + 11, (int)p.Y - 19, 9, 15), stone);
+        DrawRect(new Rectangle((int)p.X - 3, (int)p.Y + 1, 7, 11), new Color(18, 31, 40));
+        DrawRing(p, 25, new Color(178, 197, 202, 155), 2);
+    }
+
+    private void DrawPortLandmark(Vector2 p)
+    {
+        DrawCircle(p, 16, new Color(6, 23, 35, 130));
+        DrawLine(p + new Vector2(-14, 7), p + new Vector2(14, 7), new Color(185, 197, 193, 220), 4);
+        DrawLine(p + new Vector2(-8, 2), p + new Vector2(-8, -13), new Color(204, 211, 204, 220), 3);
+        DrawLine(p + new Vector2(-6, -10), p + new Vector2(9, -1), new Color(205, 188, 137, 220), 3);
+        DrawLine(p + new Vector2(9, -1), p + new Vector2(9, 7), new Color(185, 197, 193, 220), 3);
+        DrawLine(p + new Vector2(-17, 13), p + new Vector2(17, 13), new Color(54, 137, 164, 190), 2);
+    }
+
     private void DrawMilitaryBase(BaseNode b)
     {
         Color faction = b.Owner < 0 ? new Color(115, 132, 150) : Factions[Math.Clamp(b.Owner, 0, 3)];
