@@ -124,10 +124,10 @@ public sealed class Game1 : Game
         }
 
         int playerCount = 1;
-        _bases.Add(new BaseNode(new Vector2(360, 1370), 0, 42 + level * 2, 1.35f));
+        _bases.Add(new BaseNode(new Vector2(360, 1200), 0, 42 + level * 2, 1.35f));
         for (int e = 0; e < enemyCount; e++)
         {
-            Vector2 enemyPosition = e == 0 ? new Vector2(245, 260) : new Vector2(475, 410);
+            Vector2 enemyPosition = e == 0 ? new Vector2(245, 390) : new Vector2(475, 520);
             _bases.Add(new BaseNode(enemyPosition, e + 1, 24 + level * 2, 1.05f + level * .02f));
         }
         for (int i = 0; i < count - enemyCount - 1; i++)
@@ -145,7 +145,7 @@ public sealed class Game1 : Game
         if (!_introComplete)
         {
             _introTimer += dt;
-            if (_introTimer >= 5.2f) _introComplete = true;
+            if (_introTimer >= 6.4f) _introComplete = true;
             base.Update(gameTime);
             return;
         }
@@ -461,6 +461,23 @@ public sealed class Game1 : Game
         }
         _batch.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: worldTransform);
 
+        // Stylized vertical battlefield map with forest belts, ridges and a winding river.
+        DrawCircle(new Vector2(150, 360), 190, new Color(43, 83, 62, 95));
+        DrawCircle(new Vector2(540, 700), 220, new Color(54, 91, 65, 82));
+        DrawCircle(new Vector2(180, 1110), 205, new Color(73, 89, 55, 78));
+        DrawCircle(new Vector2(540, 1320), 170, new Color(42, 82, 66, 88));
+        DrawCircle(new Vector2(585, 260), 90, new Color(91, 105, 73, 65));
+        DrawLine(new Vector2(40, 650), new Vector2(260, 760), new Color(31, 105, 143, 125), 24);
+        DrawLine(new Vector2(260, 760), new Vector2(430, 850), new Color(31, 105, 143, 125), 24);
+        DrawLine(new Vector2(430, 850), new Vector2(680, 930), new Color(31, 105, 143, 125), 24);
+        for (int i = 0; i < 34; i++)
+        {
+            float fx = 35 + (i * 97 % 650);
+            float fy = 180 + (i * 173 % 1350);
+            DrawCircle(new Vector2(fx, fy), 10 + (i % 3) * 3, new Color(40, 94, 63, 115));
+            DrawCircle(new Vector2(fx - 3, fy - 4), 4, new Color(91, 135, 83, 115));
+        }
+
         // Large tactical field: clean background, fine grid and connected base routes.
         for (int x = 0; x < (int)WorldWidth; x += 40)
             DrawRect(new Rectangle(x, 0, 1, (int)WorldHeight), new Color(24, 42, 58, 120));
@@ -497,42 +514,41 @@ public sealed class Game1 : Game
         _batch.End();
         _batch.Begin(samplerState: SamplerState.LinearClamp);
 
-        // Fixed HUD stays sharp and readable while the battlefield zooms and pans.
-        // Top status panels and bottom control hint.
-        DrawPanel(new Rectangle(22, 18, 250, 66));
-        DrawNumber(new Vector2(42, 34), _level, Color.White, 2f);
-        DrawTextBars(new Vector2(82, 35), GameLanguage.Get("level"), new Color(160, 185, 205), 1f);
-        DrawPanel(new Rectangle(490, 18, 220, 66));
-        DrawTextBars(new Vector2(525, 40), GameLanguage.Get("settings"), Color.White, .95f);
-        DrawPanel(new Rectangle(735, 18, 235, 66));
-        DrawNumber(new Vector2(755, 34), (int)_energy, new Color(255, 204, 93), 1.7f);
-        DrawTextBars(new Vector2(815, 35), GameLanguage.Get("gold"), new Color(160, 185, 205), 1f);
-        DrawPanel(new Rectangle(1005, 18, 250, 66));
+        // Portrait HUD: compact command panels at the top and thumb-friendly controls at the bottom.
+        DrawPanel(new Rectangle(14, 16, 132, 66));
+        DrawNumber(new Vector2(28, 34), _level, Color.White, 1.8f);
+        DrawTextBars(new Vector2(65, 39), GameLanguage.Get("level"), new Color(160, 185, 205), .72f);
+        DrawPanel(new Rectangle(154, 16, 136, 66));
+        DrawTextBars(new Vector2(170, 39), GameLanguage.Get("settings"), Color.White, .78f);
+        DrawPanel(new Rectangle(298, 16, 170, 66));
+        DrawNumber(new Vector2(312, 34), (int)_energy, new Color(255, 204, 93), 1.35f);
+        DrawTextBars(new Vector2(370, 39), GameLanguage.Get("gold"), new Color(160, 185, 205), .72f);
         int owned = _bases.Count(b => b.Owner == 0);
-        DrawPanel(new Rectangle(1110, 100, 145, 42));
-        DrawTextBars(new Vector2(1123, 110), "ZOOM  -   +", Color.White, .72f);
-        DrawNumber(new Vector2(1025, 34), owned, Factions[0], 1.8f);
-        DrawTextBars(new Vector2(1070, 35), GameLanguage.Get("bases"), new Color(160, 185, 205), 1f);
-        DrawPanel(new Rectangle(22, 635, 560, 58));
-        DrawTextBars(new Vector2(42, 655), GameLanguage.Get("attack_hint"), Color.White, .8f);
-        DrawPanel(new Rectangle(620, 635, 300, 58));
-        DrawTextBars(new Vector2(650, 655), GameLanguage.Get("transfer"), _transferMode ? new Color(255, 211, 100) : Color.White, 1f);
-        DrawPanel(new Rectangle(940, 635, 315, 58));
-        DrawTextBars(new Vector2(970, 655), GameLanguage.Get("upgrade_cost"), Color.White, .9f);
-        DrawNumber(new Vector2(1150, 652), 40 * _upgradeLevel, new Color(255, 204, 93), .9f);
+        DrawPanel(new Rectangle(476, 16, 230, 66));
+        DrawNumber(new Vector2(490, 34), owned, Factions[0], 1.7f);
+        DrawTextBars(new Vector2(535, 39), GameLanguage.Get("bases"), new Color(160, 185, 205), .78f);
+        DrawPanel(new Rectangle(520, 94, 186, 46));
+        DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
+        DrawPanel(new Rectangle(14, 1160, 220, 94));
+        DrawTextBars(new Vector2(30, 1188), GameLanguage.Get("attack_hint"), Color.White, .72f);
+        DrawPanel(new Rectangle(250, 1160, 220, 94));
+        DrawTextBars(new Vector2(270, 1188), GameLanguage.Get("transfer"), _transferMode ? new Color(255, 211, 100) : Color.White, .85f);
+        DrawPanel(new Rectangle(486, 1160, 220, 94));
+        DrawTextBars(new Vector2(502, 1182), GameLanguage.Get("upgrade_cost"), Color.White, .72f);
+        DrawNumber(new Vector2(630, 1210), 40 * _upgradeLevel, new Color(255, 204, 93), .9f);
 
         if (_showSettings) DrawSettingsPanel();
 
         if (_campaignBanner > 0)
         {
-            DrawPanel(new Rectangle(490, 18, 300, 56));
-            DrawTextBars(new Vector2(520, 38), GameLanguage.Get("campaign") + "  " + _level.ToString(), Color.White, 1.1f);
+            DrawPanel(new Rectangle(180, 160, 360, 58));
+            DrawTextBars(new Vector2(210, 180), GameLanguage.Get("campaign") + "  " + _level.ToString(), Color.White, 1.05f);
         }
         if (_defeat)
         {
-            DrawPanel(new Rectangle(390, 290, 500, 120));
-            DrawTextBars(new Vector2(535, 320), GameLanguage.Get("defeat"), new Color(255, 110, 110), 2f);
-            DrawTextBars(new Vector2(440, 370), GameLanguage.Get("restart"), Color.White, 1f);
+            DrawPanel(new Rectangle(70, 540, 580, 180));
+            DrawTextBars(new Vector2(210, 585), GameLanguage.Get("defeat"), new Color(255, 110, 110), 2f);
+            DrawTextBars(new Vector2(145, 650), GameLanguage.Get("restart"), Color.White, 1f);
         }
         _batch.End();
         base.Draw(gameTime);
@@ -620,57 +636,57 @@ public sealed class Game1 : Game
 
     private void DrawWelcomeScreen()
     {
-        GraphicsDevice.Clear(new Color(5, 12, 24));
+        GraphicsDevice.Clear(new Color(4, 9, 19));
         _batch.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
 
-        // Animated tactical starfield and a glowing network of territories.
-        for (int x = 0; x < 1280; x += 48)
-            DrawRect(new Rectangle(x, 0, 1, 720), new Color(30, 62, 82, 55));
-        for (int y = 0; y < 720; y += 48)
-            DrawRect(new Rectangle(0, y, 1280, 1), new Color(30, 62, 82, 55));
+        // Vertical cinematic intro: orbiting lights converge on the gold title.
+        for (int x = 0; x < 720; x += 40)
+            DrawRect(new Rectangle(x, 0, 1, 1280), new Color(35, 68, 90, 42));
+        for (int y = 0; y < 1280; y += 40)
+            DrawRect(new Rectangle(0, y, 720, 1), new Color(35, 68, 90, 42));
 
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 30; i++)
         {
-            float phase = _introTimer * (.35f + i * .012f) + i * 1.71f;
-            float x = 90 + (i * 173) % 1100 + (float)Math.Sin(phase) * 22;
-            float y = 100 + (i * 97) % 520 + (float)Math.Cos(phase * .8f) * 18;
-            int radius = 2 + (i % 3);
-            DrawCircle(new Vector2(x, y), radius + 7, new Color(42, 155, 220, 18));
-            DrawCircle(new Vector2(x, y), radius, new Color(100, 205, 255, 180));
+            float phase = _introTimer * (.55f + i * .018f) + i * 1.37f;
+            float radius = 120 + (i % 5) * 42;
+            float x = 360 + (float)Math.Cos(phase) * radius;
+            float y = 620 + (float)Math.Sin(phase * .83f) * radius * 1.25f;
+            int dot = 2 + i % 3;
+            DrawCircle(new Vector2(x, y), dot + 7, new Color(42, 155, 220, 20));
+            DrawCircle(new Vector2(x, y), dot, new Color(112, 211, 255, 190));
         }
 
-        for (int i = 0; i < 7; i++)
-        {
-            float x = 140 + i * 165 + (float)Math.Sin(_introTimer * .7f + i) * 20;
-            float y = 520 + (float)Math.Cos(_introTimer * .9f + i * .8f) * 38;
-            DrawLine(new Vector2(x, y), new Vector2(640, 350), new Color(38, 116, 166, 45), 2);
-        }
+        float orbit = 1f + (float)Math.Sin(_introTimer * 1.8f) * .05f;
+        DrawCircle(new Vector2(360, 625), (int)(180 * orbit), new Color(30, 116, 166, 24));
+        DrawRing(new Vector2(360, 625), (int)(176 * orbit), new Color(68, 180, 232, 125), 3);
+        DrawRing(new Vector2(360, 625), (int)(194 * orbit), new Color(218, 170, 74, 65), 2);
 
-        float welcomeAlpha = Math.Clamp((_introTimer - .25f) / .8f, 0f, 1f);
-        float titleAlpha = Math.Clamp((_introTimer - .9f) / .9f, 0f, 1f);
-        float brandAlpha = Math.Clamp((_introTimer - 1.8f) / .8f, 0f, 1f);
-        float pulse = 1f + (float)Math.Sin(_introTimer * 2.4f) * .018f;
-
-        DrawCircle(new Vector2(640, 340), 180 + (int)(Math.Sin(_introTimer * 1.8f) * 12), new Color(20, 100, 155, 22));
-        DrawRing(new Vector2(640, 340), 178 + (int)(Math.Sin(_introTimer * 1.8f) * 12), new Color(55, 170, 225, 100), 3);
+        float welcomeT = Math.Clamp((_introTimer - .35f) / .9f, 0f, 1f);
+        float titleT = Math.Clamp((_introTimer - 1.45f) / 1.15f, 0f, 1f);
+        float brandT = Math.Clamp((_introTimer - 2.9f) / 1.0f, 0f, 1f);
+        float titlePulse = 1f + (float)Math.Sin(_introTimer * 2.1f) * .025f;
+        int welcomeY = 340 + (int)((1f - welcomeT) * 32);
+        int titleW = (int)(690 * titlePulse * titleT);
+        int titleH = (int)(190 * titlePulse * titleT);
+        int brandY = 820 + (int)((1f - brandT) * 28);
 
         if (_welcomeLineTexture != null)
-            _batch.Draw(_welcomeLineTexture, new Rectangle(100, 160, 1080, 110),
-                new Color((byte)218, (byte)235, (byte)248, (byte)(255 * welcomeAlpha)));
-        if (_titleTexture != null)
+            _batch.Draw(_welcomeLineTexture, new Rectangle(20, welcomeY, 680, 110),
+                new Color((byte)225, (byte)239, (byte)250, (byte)(255 * welcomeT)));
+        if (_titleTexture != null && titleW > 0)
         {
-            int w = (int)(1000 * pulse);
-            int h = (int)(190 * pulse);
-            _batch.Draw(_titleTexture, new Rectangle(640 - w / 2, 285 - h / 2, w, h),
-                new Color((byte)255, (byte)210, (byte)112, (byte)(255 * titleAlpha)));
+            _batch.Draw(_titleTexture, new Rectangle(360 - titleW / 2, 625 - titleH / 2, titleW, titleH),
+                new Color((byte)255, (byte)207, (byte)91, (byte)(255 * titleT)));
+            DrawRing(new Vector2(360, 625), 218 + (int)(Math.Sin(_introTimer * 1.4f) * 9),
+                new Color(255, 190, 70, (int)(115 * titleT)), 3);
         }
         if (_brandTexture != null)
-            _batch.Draw(_brandTexture, new Rectangle(190, 465, 900, 100),
-                new Color((byte)195, (byte)220, (byte)238, (byte)(255 * brandAlpha)));
+            _batch.Draw(_brandTexture, new Rectangle(20, brandY, 680, 100),
+                new Color((byte)216, (byte)226, (byte)238, (byte)(255 * brandT)));
 
-        float barWidth = 360 * Math.Clamp(_introTimer / 5.2f, 0f, 1f);
-        DrawRect(new Rectangle(460, 610, 360, 4), new Color(42, 68, 88));
-        DrawRect(new Rectangle(460, 610, (int)barWidth, 4), new Color(80, 190, 245));
+        float barWidth = 300 * Math.Clamp(_introTimer / 6.4f, 0f, 1f);
+        DrawRect(new Rectangle(210, 1080, 300, 4), new Color(42, 68, 88));
+        DrawRect(new Rectangle(210, 1080, (int)barWidth, 4), new Color(255, 195, 83));
         _batch.End();
     }
 
