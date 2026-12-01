@@ -72,6 +72,6 @@ $('allAttack').onclick=()=>{allMode=!allMode;$('allAttack').classList.toggle('ac
 $('selectAll').onclick=()=>{selected=new Set(bases.filter(b=>b.owner===0));draw();toast('Выбраны все твои базы')};
 $('next').onclick=()=>{if(!won){toast('Сначала захвати все вражеские базы!');return}if(level>=TOTAL_LEVELS){toast('Ты прошёл все 20 уровней!');return}level++;continent=(level-1)%6;makeMap();$('level').textContent='УРОВЕНЬ '+level;toast('Новая битва: '+continents[continent][0])};
 $('loadbar').style.width='100%';setTimeout(()=>{$('loadbar').style.width='0%'},30);
-makeMap();resize();$('music').onclick=()=>{if(musicOn)stopMusic();else startMusic()};$('enter').addEventListener('click',()=>{if(!musicOn)startMusic()},{once:true});requestAnimationFrame(tick);
+resize();makeMap();$('music').onclick=()=>{if(musicOn)stopMusic();else startMusic()};$('enter').addEventListener('click',()=>{if(!musicOn)startMusic()},{once:true});requestAnimationFrame(tick);
 })();
 </script></body></html>
