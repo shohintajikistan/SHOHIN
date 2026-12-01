@@ -417,6 +417,9 @@ public sealed class Game1 : Game
         amount = Math.Clamp(amount, 1, Math.Max(1, (int)from.Troops - 1));
         from.Troops -= amount;
         _armies.Add(new Army(from.Position, to, from.Owner, amount));
+        // Brief launch flash and trail particles make simultaneous multi-base orders readable.
+        SpawnExplosion(from.Position, from.Owner, 5);
+        _impacts.Add(new ImpactEffect(from.Position, from.Owner));
     }
 
     protected override void Draw(GameTime gameTime)
@@ -478,6 +481,45 @@ public sealed class Game1 : Game
             DrawCircle(new Vector2(fx - 3, fy - 4), 4, new Color(91, 135, 83, 115));
         }
 
+        // World-map inspired terrain: deep ocean, continent silhouettes, islands and mountain chains.
+        DrawRect(new Rectangle(0, 0, 720, 1600), new Color(9, 39, 57, 255));
+        // Western continent
+        DrawCircle(new Vector2(105, 270), 105, new Color(75, 105, 75, 210));
+        DrawCircle(new Vector2(175, 340), 95, new Color(75, 105, 75, 210));
+        DrawCircle(new Vector2(95, 420), 72, new Color(75, 105, 75, 210));
+        DrawCircle(new Vector2(210, 475), 62, new Color(75, 105, 75, 210));
+        // Central continent and peninsula
+        DrawCircle(new Vector2(350, 440), 112, new Color(83, 111, 73, 210));
+        DrawCircle(new Vector2(425, 535), 90, new Color(83, 111, 73, 210));
+        DrawCircle(new Vector2(345, 585), 75, new Color(83, 111, 73, 210));
+        // Eastern continent
+        DrawCircle(new Vector2(535, 285), 105, new Color(79, 107, 73, 210));
+        DrawCircle(new Vector2(595, 390), 93, new Color(79, 107, 73, 210));
+        DrawCircle(new Vector2(520, 475), 78, new Color(79, 107, 73, 210));
+        DrawCircle(new Vector2(610, 540), 48, new Color(79, 107, 73, 210));
+        // Southern landmass
+        DrawCircle(new Vector2(170, 870), 90, new Color(82, 109, 72, 205));
+        DrawCircle(new Vector2(220, 965), 68, new Color(82, 109, 72, 205));
+        DrawCircle(new Vector2(500, 1040), 112, new Color(78, 105, 72, 205));
+        DrawCircle(new Vector2(570, 1130), 75, new Color(78, 105, 72, 205));
+        // Islands, mountain ridges and rivers
+        for (int i = 0; i < 16; i++)
+        {
+            float ix = 55 + (i * 139 % 610);
+            float iy = 650 + (i * 97 % 780);
+            DrawCircle(new Vector2(ix, iy), 13 + i % 4 * 5, new Color(89, 119, 78, 185));
+        }
+        for (int i = 0; i < 9; i++)
+        {
+            float mx = 80 + i * 68;
+            float my = 315 + (i % 3) * 56;
+            DrawRing(new Vector2(mx, my), 17 + i % 3 * 5, new Color(185, 190, 165, 105), 3);
+            DrawCircle(new Vector2(mx, my), 6, new Color(190, 194, 170, 125));
+        }
+        DrawLine(new Vector2(85, 700), new Vector2(245, 760), new Color(48, 142, 177, 175), 8);
+        DrawLine(new Vector2(245, 760), new Vector2(380, 835), new Color(48, 142, 177, 175), 8);
+        DrawLine(new Vector2(380, 835), new Vector2(555, 900), new Color(48, 142, 177, 175), 8);
+
         // Large tactical field: clean background, fine grid and connected base routes.
         for (int x = 0; x < (int)WorldWidth; x += 40)
             DrawRect(new Rectangle(x, 0, 1, (int)WorldHeight), new Color(24, 42, 58, 120));
@@ -498,7 +540,15 @@ public sealed class Game1 : Game
             DrawArmyColumn(army);
 
         foreach (var b in _bases)
+        {
             DrawMilitaryBase(b);
+            if (_selected.Contains(b))
+            {
+                float pulse = 1f + .08f * (float)Math.Sin(_visualTime * 5f);
+                DrawRing(b.Position, (int)(58 * pulse), new Color(255, 218, 112, 235), 4);
+                DrawRing(b.Position, (int)(67 * pulse), new Color(255, 218, 112, 100), 2);
+            }
+        }
 
         foreach (var impact in _impacts)
             DrawImpact(impact);
@@ -529,6 +579,8 @@ public sealed class Game1 : Game
         DrawTextBars(new Vector2(535, 39), GameLanguage.Get("bases"), new Color(160, 185, 205), .78f);
         DrawPanel(new Rectangle(520, 94, 186, 46));
         DrawTextBars(new Vector2(536, 106), "ZOOM  -   +", Color.White, .82f);
+        DrawPanel(new Rectangle(14, 1060, 692, 82));
+        DrawTextBars(new Vector2(34, 1085), "SELECT 2-3 BASES  →  TAP ENEMY TO ATTACK TOGETHER", new Color(255, 220, 139), .68f);
         DrawPanel(new Rectangle(14, 1160, 220, 94));
         DrawTextBars(new Vector2(30, 1188), GameLanguage.Get("attack_hint"), Color.White, .72f);
         DrawPanel(new Rectangle(250, 1160, 220, 94));
