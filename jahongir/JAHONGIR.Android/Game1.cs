@@ -723,7 +723,7 @@ public sealed class Game1 : Game
             int px = (province % 3) * 240;
             int py = (province / 3) * 800;
             Color tint = _provinceTint[province];
-            DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color(tint.R, tint.G, tint.B, 72));
+            DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color((int)tint.R, (int)tint.G, (int)tint.B, 72));
             DrawRect(new Rectangle(px, py, 240, 2), new Color(125, 157, 178, 90));
             DrawRect(new Rectangle(px, py + 798, 240, 2), new Color(125, 157, 178, 90));
             DrawRect(new Rectangle(px, py, 2, 800), new Color(125, 157, 178, 90));
