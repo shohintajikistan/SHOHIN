@@ -37,6 +37,8 @@ public sealed class Game1 : Game
     private bool _transferMode;
     private float _energy = 120f;
     private int _upgradeLevel = 1;
+    private readonly int[] _provinceOwners = Enumerable.Repeat(-1, 6).ToArray();
+    private float _provinceTimer;
     private UnitType _selectedUnitType = UnitType.Infantry;
     private float _introTimer;
     private bool _introComplete;
@@ -99,6 +101,8 @@ public sealed class Game1 : Game
     private void CreateLevel(int level)
     {
         _bases.Clear();
+        Array.Fill(_provinceOwners, -1);
+        _provinceTimer = 0f;
         _armies.Clear();
         _impacts.Clear();
         _particles.Clear();
@@ -166,6 +170,8 @@ public sealed class Game1 : Game
         _energy += _bases.Count(b => b.Owner == 0) * .42f * dt;
 
         UpdateArmies(dt);
+        _provinceTimer += dt;
+        if (_provinceTimer >= .8f) { _provinceTimer = 0f; UpdateProvinceControl(); }
         UpdateOpponents(dt);
         HandleTouch();
 
@@ -208,7 +214,8 @@ public sealed class Game1 : Game
 
         _impacts.Add(new ImpactEffect(target.Position, army.Owner));
         SpawnExplosion(target.Position, army.Owner, Math.Clamp(army.Count / 12, 8, 24));
-        target.Troops -= army.Count * army.AttackMultiplier;
+        float fortification = 1f + Math.Max(0, target.Level - 1) * .18f;
+        target.Troops -= army.Count * army.AttackMultiplier / fortification;
         if (target.Troops < 0)
         {
             target.Owner = army.Owner;
@@ -218,6 +225,31 @@ public sealed class Game1 : Game
         {
             target.Owner = army.Owner;
             target.Troops = 1;
+        }
+    }
+
+    private void UpdateProvinceControl()
+    {
+        for (int province = 0; province < _provinceOwners.Length; province++)
+        {
+            var localBases = _bases.Where(b => b.ProvinceIndex == province).ToList();
+            if (localBases.Count == 0) continue;
+            var counts = localBases.Where(b => b.Owner >= 0)
+                .GroupBy(b => b.Owner).ToDictionary(g => g.Key, g => g.Count());
+            if (counts.Count == 0) continue;
+            var leader = counts.OrderByDescending(kv => kv.Value).First();
+            // A faction must control at least 60% of the province's bases to claim it.
+            if (leader.Value < Math.Ceiling(localBases.Count * .6f)) continue;
+            if (_provinceOwners[province] == leader.Key) continue;
+            int previousOwner = _provinceOwners[province];
+            _provinceOwners[province] = leader.Key;
+            if (leader.Key == 0 && previousOwner != 0)
+            {
+                _energy += 35f;
+                foreach (var owned in localBases.Where(b => b.Owner == 0))
+                    owned.Production += .12f;
+                _campaignBanner = 2.2f;
+            }
         }
     }
 
@@ -372,10 +404,15 @@ public sealed class Game1 : Game
             }
             if (p.Y >= 1160 && p.X >= 470)
             {
-                int cost = 40 * _upgradeLevel;
-                if (_energy < cost) { _campaignBanner = 1.2f; continue; }
-                _energy -= cost; _upgradeLevel++;
-                foreach (var ownedBase in _bases.Where(b => b.Owner == 0)) ownedBase.Production += .22f;
+                var baseToUpgrade = _selected.FirstOrDefault(b => b.Owner == 0);
+                if (baseToUpgrade == null) { _campaignBanner = 1.2f; continue; }
+                int cost = 40 * baseToUpgrade.Level;
+                if (_energy < cost || baseToUpgrade.Level >= 5) { _campaignBanner = 1.2f; continue; }
+                _energy -= cost;
+                baseToUpgrade.Level++;
+                baseToUpgrade.Production += .28f;
+                baseToUpgrade.Troops = Math.Min(999, baseToUpgrade.Troops + 8 * baseToUpgrade.Level);
+                _upgradeLevel = Math.Max(_upgradeLevel, baseToUpgrade.Level);
                 SaveProgress(); continue;
             }
             if (p.Y >= 1160 && p.X >= 235 && p.X < 470)
@@ -533,6 +570,22 @@ public sealed class Game1 : Game
         DrawLine(new Vector2(380, 835), new Vector2(555, 900), new Color(48, 142, 177, 175), 8);
 
         // Large tactical field: clean background, fine grid and connected base routes.
+        // Six strategic provinces: ownership is determined by control of local bases.
+        for (int province = 0; province < 6; province++)
+        {
+            int px = (province % 3) * 240;
+            int py = (province / 3) * 800;
+            int owner = _provinceOwners[province];
+            if (owner >= 0)
+            {
+                Color tint = Factions[Math.Clamp(owner, 0, 3)];
+                DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color(tint.R, tint.G, tint.B, 22));
+            }
+            DrawRect(new Rectangle(px, py, 240, 2), new Color(125, 157, 178, 90));
+            DrawRect(new Rectangle(px, py + 798, 240, 2), new Color(125, 157, 178, 90));
+            DrawRect(new Rectangle(px, py, 2, 800), new Color(125, 157, 178, 90));
+            DrawRect(new Rectangle(px + 238, py, 2, 800), new Color(125, 157, 178, 90));
+        }
         for (int x = 0; x < (int)WorldWidth; x += 40)
             DrawRect(new Rectangle(x, 0, 1, (int)WorldHeight), new Color(24, 42, 58, 120));
         for (int y = 0; y < (int)WorldHeight; y += 40)
@@ -606,8 +659,10 @@ public sealed class Game1 : Game
         DrawPanel(new Rectangle(250, 1160, 220, 94));
         DrawTextBars(new Vector2(270, 1188), GameLanguage.Get("transfer"), _transferMode ? new Color(255, 211, 100) : Color.White, .85f);
         DrawPanel(new Rectangle(486, 1160, 220, 94));
-        DrawTextBars(new Vector2(502, 1182), GameLanguage.Get("upgrade_cost"), Color.White, .72f);
-        DrawNumber(new Vector2(630, 1210), 40 * _upgradeLevel, new Color(255, 204, 93), .9f);
+        var selectedUpgradeBase = _selected.FirstOrDefault(b => b.Owner == 0);
+        int nextUpgradeCost = selectedUpgradeBase == null ? 0 : 40 * selectedUpgradeBase.Level;
+        DrawTextBars(new Vector2(502, 1182), selectedUpgradeBase == null ? "SELECT BASE" : "UPGRADE  Lv." + selectedUpgradeBase.Level, Color.White, .66f);
+        DrawNumber(new Vector2(630, 1210), nextUpgradeCost, new Color(255, 204, 93), .9f);
 
         if (_showSettings) DrawSettingsPanel();
 
@@ -813,6 +868,19 @@ public sealed class Game1 : Game
         DrawRing(p, 39, new Color(95, 119, 139), 3);
         DrawCircle(p, 34, darkSteel);
         DrawRing(p, 32, faction, 4);
+        // Fortress and city tiers add visible defensive structures.
+        if (b.Level >= 2) DrawRing(p, 47, new Color(185, 202, 214, 190), 3);
+        if (b.Level >= 3)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float turretAngle = (float)(Math.PI * .25 + i * Math.PI * .5);
+                Vector2 turret = p + new Vector2((float)Math.Cos(turretAngle) * 37, (float)Math.Sin(turretAngle) * 37);
+                DrawCircle(turret, 5, new Color(188, 203, 216));
+                DrawCircle(turret, 2, faction);
+            }
+        }
+        if (b.Level >= 5) DrawRing(p, 54, new Color(255, 205, 92, 210), 3);
         // Four reinforced corner plates.
         for (int i = 0; i < 4; i++)
         {
@@ -1013,6 +1081,8 @@ public sealed class Game1 : Game
         public int Owner { get; set; }
         public float Troops { get; set; }
         public float Production { get; set; }
+        public int Level { get; set; } = 1;
+        public int ProvinceIndex => Math.Clamp((int)(Position.X / 240f), 0, 2) + Math.Clamp((int)(Position.Y / 800f), 0, 1) * 3;
         public BaseNode(Vector2 position, int owner, float troops, float production)
         { Position = position; Owner = owner; Troops = troops; Production = production; }
     }
