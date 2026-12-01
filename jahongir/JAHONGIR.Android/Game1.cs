@@ -627,7 +627,7 @@ public sealed class Game1 : Game
             if (owner >= 0)
             {
                 Color tint = Factions[Math.Clamp(owner, 0, 3)];
-                DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color(tint.R, tint.G, tint.B, 22));
+                DrawRect(new Rectangle(px + 3, py + 3, 234, 794), new Color((int)tint.R, (int)tint.G, (int)tint.B, 22));
             }
             DrawRect(new Rectangle(px, py, 240, 2), new Color(125, 157, 178, 90));
             DrawRect(new Rectangle(px, py + 798, 240, 2), new Color(125, 157, 178, 90));
