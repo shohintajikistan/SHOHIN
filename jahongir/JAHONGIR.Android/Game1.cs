@@ -46,6 +46,11 @@ public sealed class Game1 : Game
     private Texture2D? _titleTexture;
     private Texture2D? _brandTexture;
     private bool _showSettings;
+    private bool _showTechTree;
+    private int _techArmy;
+    private int _techEconomy;
+    private int _techDefense;
+    private int _techSpeed;
     private readonly Dictionary<string, Texture2D> _hudTextCache = new();
     private const float WorldWidth = 720f;
     private const float WorldHeight = 1600f;
@@ -166,7 +171,10 @@ public sealed class Game1 : Game
         UpdateVisualParticles(dt);
 
         foreach (var b in _bases.Where(b => b.Owner >= 0))
-            b.Troops = Math.Min(999, b.Troops + b.Production * dt);
+        {
+            float economyBonus = b.Owner == 0 ? 1f + _techEconomy * .15f : 1f;
+            b.Troops = Math.Min(999, b.Troops + b.Production * economyBonus * dt);
+        }
         _energy += _bases.Count(b => b.Owner == 0) * .42f * dt;
 
         UpdateArmies(dt);
@@ -191,7 +199,8 @@ public sealed class Game1 : Game
         {
             Vector2 delta = army.Target.Position - army.Position;
             float distance = delta.Length();
-            float speed = Math.Min(430f, (155f + distance * .55f) * army.SpeedMultiplier);
+            float researchSpeed = army.Owner == 0 ? 1f + _techSpeed * .10f : 1f;
+            float speed = Math.Min(430f, (155f + distance * .55f) * army.SpeedMultiplier * researchSpeed);
             float step = Math.Min(distance, speed * dt);
             if (distance <= Math.Max(step, 2.5f))
             {
@@ -215,7 +224,9 @@ public sealed class Game1 : Game
         _impacts.Add(new ImpactEffect(target.Position, army.Owner));
         SpawnExplosion(target.Position, army.Owner, Math.Clamp(army.Count / 12, 8, 24));
         float fortification = 1f + Math.Max(0, target.Level - 1) * .18f;
-        target.Troops -= army.Count * army.AttackMultiplier / fortification;
+        if (target.Owner == 0) fortification *= 1f + _techDefense * .12f;
+        float attackResearch = army.Owner == 0 ? 1f + _techArmy * .12f : 1f;
+        target.Troops -= army.Count * army.AttackMultiplier * attackResearch / fortification;
         if (target.Troops < 0)
         {
             target.Owner = army.Owner;
@@ -288,6 +299,14 @@ public sealed class Game1 : Game
                 _energy = Math.Clamp(savedEnergy, 0f, 100000f);
             if (values.Length > 2 && int.TryParse(values[2], out int savedUpgrade))
                 _upgradeLevel = Math.Clamp(savedUpgrade, 1, 1000);
+            if (values.Length > 3) int.TryParse(values[3], out _techArmy);
+            if (values.Length > 4) int.TryParse(values[4], out _techEconomy);
+            if (values.Length > 5) int.TryParse(values[5], out _techDefense);
+            if (values.Length > 6) int.TryParse(values[6], out _techSpeed);
+            _techArmy = Math.Clamp(_techArmy, 0, 5);
+            _techEconomy = Math.Clamp(_techEconomy, 0, 5);
+            _techDefense = Math.Clamp(_techDefense, 0, 5);
+            _techSpeed = Math.Clamp(_techSpeed, 0, 5);
         }
         catch
         {
@@ -307,7 +326,11 @@ public sealed class Game1 : Game
             {
                 _level.ToString(CultureInfo.InvariantCulture),
                 _energy.ToString("R", CultureInfo.InvariantCulture),
-                _upgradeLevel.ToString(CultureInfo.InvariantCulture)
+                _upgradeLevel.ToString(CultureInfo.InvariantCulture),
+                _techArmy.ToString(CultureInfo.InvariantCulture),
+                _techEconomy.ToString(CultureInfo.InvariantCulture),
+                _techDefense.ToString(CultureInfo.InvariantCulture),
+                _techSpeed.ToString(CultureInfo.InvariantCulture)
             });
         }
         catch { }
@@ -391,7 +414,32 @@ public sealed class Game1 : Game
                 SetCameraZoom(_cameraZoom + (p.X >= 620 ? .15f : -.15f));
                 continue;
             }
-            if (p.Y < 90 && p.X >= 175 && p.X <= 340) { _showSettings = !_showSettings; continue; }
+            if (_showTechTree)
+            {
+                if (p.Y < 330 && p.X > 560) { _showTechTree = false; continue; }
+                if (p.Y >= 350 && p.Y < 920)
+                {
+                    int techIndex = Math.Clamp((int)((p.Y - 350) / 140), 0, 3);
+                    int current = techIndex switch { 0 => _techArmy, 1 => _techEconomy, 2 => _techDefense, _ => _techSpeed };
+                    int cost = 50 * (current + 1);
+                    if (current < 5 && _energy >= cost)
+                    {
+                        _energy -= cost;
+                        switch (techIndex)
+                        {
+                            case 0: _techArmy++; break;
+                            case 1: _techEconomy++; break;
+                            case 2: _techDefense++; break;
+                            case 3: _techSpeed++; break;
+                        }
+                        SaveProgress();
+                    }
+                    _campaignBanner = current >= 5 ? 1.1f : (_energy < cost ? 1.1f : 1.8f);
+                }
+                continue;
+            }
+            if (p.Y < 90 && p.X >= 175 && p.X <= 290) { _showSettings = !_showSettings; continue; }
+            if (p.Y < 90 && p.X >= 298 && p.X <= 468) { _showTechTree = true; _showSettings = false; continue; }
             if (_showSettings)
             {
                 if (p.X >= 35 && p.X <= 685 && p.Y >= 250 && p.Y < 1050)
@@ -637,7 +685,7 @@ public sealed class Game1 : Game
         DrawTextBars(new Vector2(170, 39), GameLanguage.Get("settings"), Color.White, .78f);
         DrawPanel(new Rectangle(298, 16, 170, 66));
         DrawNumber(new Vector2(312, 34), (int)_energy, new Color(255, 204, 93), 1.35f);
-        DrawTextBars(new Vector2(370, 39), GameLanguage.Get("gold"), new Color(160, 185, 205), .72f);
+        DrawTextBars(new Vector2(370, 39), "TECH", new Color(160, 185, 205), .72f);
         int owned = _bases.Count(b => b.Owner == 0);
         DrawPanel(new Rectangle(476, 16, 230, 66));
         DrawNumber(new Vector2(490, 34), owned, Factions[0], 1.7f);
@@ -665,6 +713,7 @@ public sealed class Game1 : Game
         DrawNumber(new Vector2(630, 1210), nextUpgradeCost, new Color(255, 204, 93), .9f);
 
         if (_showSettings) DrawSettingsPanel();
+        if (_showTechTree) DrawTechTreePanel();
 
         if (_campaignBanner > 0)
         {
@@ -1070,6 +1119,26 @@ public sealed class Game1 : Game
             DrawTextBars(new Vector2(80, 330 + i * 62),
                 (active ? "✓  " : "") + language.NativeName, active ? new Color(255, 211, 100) : Color.White, .9f);
         }
+    }
+
+    private void DrawTechTreePanel()
+    {
+        DrawPanel(new Rectangle(30, 240, 660, 800));
+        DrawTextBars(new Vector2(65, 270), "TECHNOLOGY TREE", new Color(255, 211, 100), 1.15f);
+        DrawTextBars(new Vector2(575, 270), "CLOSE X", Color.White, .72f);
+        string[] names = { "ARMY POWER", "ECONOMY", "DEFENSE", "MOVEMENT SPEED" };
+        string[] effects = { "+12% attack / level", "+15% production / level", "+12% defense / level", "+10% speed / level" };
+        int[] levels = { _techArmy, _techEconomy, _techDefense, _techSpeed };
+        for (int i = 0; i < 4; i++)
+        {
+            int y = 350 + i * 140;
+            DrawPanel(new Rectangle(55, y, 610, 112));
+            DrawTextBars(new Vector2(80, y + 15), names[i], Color.White, .95f);
+            DrawTextBars(new Vector2(80, y + 53), effects[i], new Color(165, 194, 213), .72f);
+            DrawTextBars(new Vector2(455, y + 18), "LEVEL " + levels[i] + "/5", new Color(255, 211, 100), .78f);
+            DrawTextBars(new Vector2(455, y + 60), levels[i] >= 5 ? "MAX" : "BUY " + (50 * (levels[i] + 1)), Color.White, .78f);
+        }
+        DrawTextBars(new Vector2(75, 930), "Tap a technology row to research. Progress is saved.", new Color(180, 198, 213), .68f);
     }
 
     public void PauseGame() => _paused = true;
