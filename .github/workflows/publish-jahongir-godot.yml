@@ -1,0 +1,47 @@
+name: Build JAHONGIR Godot Web
+on:
+  push:
+    branches: [feature/jahongir-godot-engine]
+    paths:
+      - "jahongir-godot/**"
+      - ".github/workflows/publish-jahongir-godot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: jahongir-godot-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Export Godot Web
+        run: |
+          mkdir -p build
+          cd jahongir-godot
+          godot --headless --path . --editor --quit
+          godot --headless --path . --export-release "Web" ../build/index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
