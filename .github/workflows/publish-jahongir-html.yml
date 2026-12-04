@@ -2,7 +2,7 @@ name: Publish JAHONGIR HTML Preview
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/jahongir-tower-war-campaign]
     paths:
       - 'jahongir/JAHONGIR.Android/wwwroot/**'
       - '.github/workflows/publish-jahongir-html.yml'
