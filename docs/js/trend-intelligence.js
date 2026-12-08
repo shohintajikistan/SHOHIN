@@ -14,27 +14,41 @@
     {id:'curiosity',name:'Факты, загадки и необычные явления',keywords:['mystery','strange','unbelievable','facts','record','phenomenon','загад','стран','невероят','факт','рекорд','явлен']}
   ];
   const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
-  const num=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
+  const metric=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(String(v).replace(/[, ]/g,''));return Number.isFinite(n)&&n>=0?n:null;};
+  const num=v=>metric(v)??0;
+  function parseCsv(text){
+    const rows=[];let row=[],cell='',quoted=false;
+    const s=String(text||'').replace(/^\\uFEFF/,'');
+    for(let i=0;i<s.length;i++){const c=s[i];if(quoted){if(c==='"'&&s[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===','){row.push(cell);cell='';}else if(c==='\\n'){row.push(cell);rows.push(row);row=[];cell='';}else if(c!=='\\r')cell+=c;}
+    if(cell.length||row.length){row.push(cell);rows.push(row);}
+    if(rows.length<2)return [];
+    const headers=rows.shift().map(h=>String(h||'').trim().toLowerCase().replace(/[\\s_\\-]+/g,''));
+    const aliases={account:['account','username','handle','profile','profileusername'],caption:['caption','title','description','text','postcaption'],url:['permalink','url','posturl','link'],followers:['followers','followerscount','followercount','accountfollowers'],views:['views','viewcount','plays','videoviews','totalviews'],likes:['likes','likecount'],comments:['comments','commentscount','commentcount'],shares:['shares','sharecount','reposts'],saves:['saves','saved','savecount'],durationSeconds:['duration','durationseconds','videoduration'],averageWatchSeconds:['averagewatchtime','averagewatchseconds','avgwatchtime','averagesecondswatched'],publishedAt:['timestamp','date','publisheddate','createdat']};
+    const index={};for(const [field,names] of Object.entries(aliases))index[field]=headers.findIndex(h=>names.includes(h));
+    return rows.filter(r=>r.some(v=>String(v||'').trim())).map(r=>{const out={};for(const [field,i] of Object.entries(index)){if(i<0)continue;const v=String(r[i]??'').trim();if(!v)continue;out[field]=['followers','views','likes','comments','shares','saves','durationSeconds','averageWatchSeconds'].includes(field)?metric(v):v;}return out;}).filter(x=>x.caption||x.url||x.views!==undefined||x.likes!==undefined);
+  }
+  function importCsv(text,account=''){
+    return parseCsv(text).map(p=>({...p,account:p.account||account,source:'CSV import',dataOrigin:'user-provided-export',importedAt:new Date().toISOString()}));
+  }
   function classifyTopic(text){
     const s=String(text||'').toLowerCase();
     const scores=TAXONOMY.map(t=>({id:t.id,name:t.name,score:t.keywords.reduce((a,k)=>a+(s.includes(k)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
     return scores.slice(0,3);
   }
   function analyzePost(post){
-    const followers=num(post.followers),views=num(post.views),likes=num(post.likes),comments=num(post.comments),shares=num(post.shares),saves=num(post.saves);
-    const interactions=likes+comments+shares+saves;
-    const reachRate=followers?views/followers:null;
-    const interactionRate=views?interactions/views:null;
-    const shareRate=views?shares/views:null,saveRate=views?saves/views:null,commentRate=views?comments/views:null;
-    const retention=post.averageWatchSeconds!=null&&num(post.durationSeconds)>0?clamp(num(post.averageWatchSeconds)/num(post.durationSeconds)):null;
-    const reachSignal=reachRate==null?0.35:clamp(Math.log1p(reachRate)/Math.log(11));
-    const engagementSignal=interactionRate==null?0.25:clamp(interactionRate/0.12);
-    const shareSignal=shareRate==null?0.2:clamp(shareRate/0.025);
-    const saveSignal=saveRate==null?0.2:clamp(saveRate/0.04);
-    const retentionSignal=retention==null?0.25:retention;
-    const score=Math.round(100*(.25*reachSignal+.25*engagementSignal+.20*shareSignal+.15*saveSignal+.15*retentionSignal));
+    const followers=metric(post.followers),views=metric(post.views),likes=metric(post.likes),comments=metric(post.comments),shares=metric(post.shares),saves=metric(post.saves),duration=metric(post.durationSeconds),watch=metric(post.averageWatchSeconds);
+    const interactions=[likes,comments,shares,saves].some(v=>v!==null)?[likes,comments,shares,saves].reduce((s,v)=>s+(v??0),0):null;
+    const reachRate=followers!==null&&followers>0&&views!==null?views/followers:null;
+    const interactionRate=views!==null&&views>0&&interactions!==null?interactions/views:null;
+    const shareRate=views!==null&&views>0&&shares!==null?shares/views:null,saveRate=views!==null&&views>0&&saves!==null?saves/views:null,commentRate=views!==null&&views>0&&comments!==null?comments/views:null;
+    const retention=watch!==null&&duration!==null&&duration>0?clamp(watch/duration):null;
+    const signals={reach:reachRate===null?null:clamp(Math.log1p(reachRate)/Math.log(11)),engagement:interactionRate===null?null:clamp(interactionRate/.12),shares:shareRate===null?null:clamp(shareRate/.025),saves:saveRate===null?null:clamp(saveRate/.04),retention};
+    const weights={reach:.25,engagement:.25,shares:.20,saves:.15,retention:.15};let weight=0,total=0;
+    for(const [k,w] of Object.entries(weights)){if(signals[k]!==null){weight+=w;total+=signals[k]*w;}}
+    const score=weight?Math.round(100*total/weight):null;
     const text=[post.caption,post.title,post.hashtags].filter(Boolean).join(' ');
-    return {score,topic:classifyTopic(text),metrics:{reachRate,interactionRate,shareRate,saveRate,commentRate,retention},signals:{reach:reachSignal,engagement:engagementSignal,shares:shareSignal,saves:saveSignal,retention:retentionSignal},dataCompleteness:[followers>0,views>0,likes+comments+shares+saves>0,post.durationSeconds>0,post.averageWatchSeconds!=null].filter(Boolean).length/5,limitations:['Показатели не подтверждают причинно-следственную связь.','Сравнивайте ролики одинакового формата, возраста публикации и аудитории.','Недоступные метрики не считаются нулём.']};
+    const present=[followers,views,likes,comments,shares,saves,duration,watch].filter(v=>v!==null).length;
+    return {score,topic:classifyTopic(text),metrics:{reachRate,interactionRate,shareRate,saveRate,commentRate,retention},signals,dataCompleteness:present/8,limitations:['Показатели доступны не для каждого чужого аккаунта.','Сравнивайте публикации похожего возраста, формата и размера аудитории.','Пустое значение означает «нет данных», а не ноль.'],dataOrigin:post.dataOrigin||'manual-entry'};
   }
   function analyzeAccount(posts){
     const analyzed=(posts||[]).map(p=>({...p,analysis:analyzePost(p)}));
@@ -53,5 +67,5 @@
     const next={...(current||{})};const id=String(feedback?.topicId||'');if(!id)return next;
     const old=Number(next[id]||0);next[id]=Math.max(-10,Math.min(10,old+(feedback.liked?1:-1)));return next;
   }
-  root.SHOHINTrendBrain={TAXONOMY,classifyTopic,analyzePost,analyzeAccount,buildResearchPlan,feedbackAdjustment};
+  root.SHOHINTrendBrain={TAXONOMY,classifyTopic,analyzePost,analyzeAccount,buildResearchPlan,feedbackAdjustment,parseCsv,importCsv};
 })(typeof window!=='undefined'?window:globalThis);
