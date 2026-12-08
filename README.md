@@ -1,30 +1,36 @@
 # SHOHIN
 
-**SHOHIN** is the Android-first content creation studio for the **SHOHIN WEALTH** media brand.
+**SHOHIN** is the Android-first video discovery and repurposing studio for the **SHOHIN WEALTH** media brand.
 
-## Product direction
-Create engaging English-language short videos for an international audience about business and wealth, technology and AI, success and failure stories, money and economics, and mindset.
+## Product goal
 
-## Content workflow
-1. Research Engine — gather facts and reliable source links.
-2. Story Intelligence — shape verified information into a coherent narrative.
-3. Hook Engine — earn attention in the first two seconds.
-4. Script Engine — prepare an English voiceover script.
-5. Voice & Subtitle Engine — generate narration and synced captions.
-6. Production Engine — assemble a vertical short video using permitted media.
-7. SHOHIN WEALTH Branding — create a consistent cover and publishing package.
+Find under-discovered, genuinely interesting existing videos from smaller creators, unusual places, independent sources and public video collections. Analyze the real footage, identify a compelling story, and edit permitted material into polished short-form content. This is **not** a text-to-video generator.
 
-## Current milestone: browser preview
-Open the GitHub Pages preview: https://shohintajikistan.github.io/SHOHIN/
+## Current browser milestone
 
-The first preview is a local interactive content-package builder. It is not yet the full AI research, voice, subtitle, rendering, or publishing pipeline. Those features must be implemented and tested before they are described as ready.
+Live preview: https://shohintajikistan.github.io/SHOHIN/
 
-## Product principles
-- Android APK is the final installable target; browser preview and testing come first.
-- Prefer free and open-source components; do not silently depend on paid APIs.
-- Clearly identify source-backed facts and claims that still need verification.
-- Never claim a draft is researched, voiced, rendered, or published unless that operation actually succeeded.
-- Respect copyright, platform policies, API quotas, and free-tier limits.
+The preview currently performs real searches against:
+- Wikimedia Commons (video files and available file metadata)
+- Internet Archive (movie/video collection metadata)
 
-## Development
-The browser preview is in `docs/index.html`. GitHub Pages deploys it from the `docs/` directory.
+It supports manually adding a source URL, previewing a local video file in the browser, maintaining a research shortlist, and exporting that shortlist as JSON.
+
+Search results are candidates, not automatically approved assets. Commons licenses have file-specific conditions (attribution and sometimes ShareAlike). Internet Archive items require individual rights verification; an archive record alone does not grant reuse rights. No third-party video is downloaded or edited by this preview.
+
+## Planned modules
+
+1. **Discovery adapters** — official/public search interfaces for additional sources (YouTube, Vimeo, Dailymotion, Reddit and independent sites where permitted).
+2. **Story Intelligence** — speech transcription, scene understanding, story beats, compelling moments and source-backed context.
+3. **Rights gate** — license/permission checks, attribution records and reuse restrictions before editing.
+4. **Intelligent Editor** — select segments, vertical reframing, pacing, captions, narration and FFmpeg rendering.
+5. **SHOHIN WEALTH finishing** — cover, English title, description, hashtags and export.
+6. **Android app** — installable APK after the browser workflow is tested.
+
+## Principles
+
+- Prioritize free/open-source tools and avoid mandatory paid APIs.
+- Never bypass platform access controls or download/re-edit content without rights.
+- Do not label a source as reusable merely because it is publicly viewable.
+- Do not fabricate discovery results, analysis, metrics, or successful renders.
+- Browser preview and testing come before the Android APK.

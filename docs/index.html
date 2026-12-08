@@ -1,45 +1,76 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10141d"><title>SHOHIN — Wealth Content Studio</title>
+<meta name="theme-color" content="#10151d"><title>SHOHIN — Video Discovery Studio</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0e14;--panel:#141a24;--line:#283244;--muted:#9ba8ba;--gold:#e8bd62;--white:#f4f6fa;--green:#8bd5a5}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#202a3b 0,transparent 32%),var(--bg);color:var(--white);font:15px/1.5 Inter,system-ui,Arial}header{padding:22px max(20px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px} .brand{font-weight:850;letter-spacing:2px}.brand span{color:var(--gold)}.tag{color:var(--muted);font-size:12px}main{max-width:1120px;margin:auto;padding:30px 20px 70px}.hero{margin:12px 0 28px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:2px;font-weight:800}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:9px 0}.hero p{color:var(--muted);max-width:650px}.layout{display:grid;grid-template-columns: minmax(0,1.1fr) minmax(300px,.9fr);gap:18px}.panel{background:linear-gradient(145deg,#171e2a,#111722);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}.panel h2{font-size:17px;margin:0 0 16px}.field{margin:14px 0}.field label{display:block;font-size:12px;color:#c5cfdd;margin-bottom:7px}.field input,.field textarea,.field select{width:100%;background:#0d121b;border:1px solid #303b4e;border-radius:10px;color:var(--white);padding:12px;font:inherit;outline:none}.field textarea{min-height:86px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--gold)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.btn{border:0;border-radius:11px;background:var(--gold);color:#17130b;padding:12px 17px;font-weight:800;cursor:pointer}.btn.secondary{background:#273347;color:#e7edf7;border:1px solid #3b4960}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.output{white-space:pre-wrap;min-height:100px;background:#0b111a;border:1px solid var(--line);border-radius:11px;padding:13px;color:#e6ebf3;font-size:14px}.outlabel{font-size:11px;letter-spacing:1px;color:var(--gold);margin:17px 0 7px;font-weight:800}.status{font-size:12px;color:var(--green);min-height:18px;margin-top:10px}.note{font-size:12px;color:var(--muted);margin-top:16px}.pill{display:inline-block;border:1px solid #46536a;color:#c9d2df;border-radius:30px;padding:5px 9px;font-size:11px;margin:3px 3px 0 0}
-@media(max-width:760px){header{padding:18px 20px}.layout{grid-template-columns:1fr}.two{grid-template-columns:1fr}.panel{padding:17px}main{padding:22px 14px 50px}}
+:root{color-scheme:dark;--bg:#0b1017;--panel:#141c27;--panel2:#1b2634;--line:#29384a;--muted:#9aabba;--text:#eef4fa;--gold:#e6b85c;--green:#77d6a3;--red:#ff9b91}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#24374a 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:24px max(18px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:15px;align-items:center}
+.brand{font-size:23px;font-weight:850;letter-spacing:2px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:12px}
+main{max-width:1120px;margin:auto;padding:24px 18px 60px}.hero{padding:18px 0 24px}.eyebrow{color:var(--gold);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.08;margin:8px 0 12px;max-width:780px}p{color:var(--muted);margin:6px 0}
+.panel{background:linear-gradient(145deg,var(--panel),#111923);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+.searchrow{display:flex;gap:10px;flex-wrap:wrap}.searchrow input{flex:1;min-width:180px}
+input,select,textarea{background:#0c131c;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:13px;font:inherit;width:100%}
+button{background:var(--gold);color:#16130d;border:0;border-radius:11px;padding:12px 18px;font-weight:800;font:inherit;cursor:pointer}button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:wait}
+.filters{display:flex;gap:14px;flex-wrap:wrap;margin:13px 0;color:var(--muted);font-size:13px}.filters label{display:flex;gap:7px;align-items:center}.filters input{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:13px;margin-top:14px}
+.result{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.result h3{font-size:16px;line-height:1.3;margin:0}.meta{font-size:12px;color:var(--muted)}.pill{display:inline-block;border:1px solid #536276;border-radius:20px;padding:3px 9px;font-size:11px;color:#d4e1ec;width:max-content;max-width:100%}.pill.good{border-color:#377a5a;color:var(--green)}.pill.warn{border-color:#8c6540;color:#f2c68c}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:7px}.actions a{color:var(--gold);font-size:13px;text-decoration:none;padding:9px 0}.actions button{padding:9px 12px;font-size:13px}
+.status{padding:10px 12px;border-radius:10px;background:#101923;color:var(--muted);font-size:13px;margin-top:12px}.status.error{color:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.queueitem{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:13px}
+small{color:var(--muted)}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+video{width:100%;max-height:340px;background:#05080c;border-radius:12px;margin-top:10px}
+footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:680px){header{align-items:flex-start;flex-direction:column}.two{grid-template-columns:1fr}.searchrow button{width:100%}}
 </style></head>
 <body>
-<header><div class="brand">SHOHIN<span>.</span></div><div class="tag">WEALTH CONTENT STUDIO · PREVIEW 01</div></header>
+<header><div><div class="brand">SHOHIN<span> WEALTH</span></div><div class="sub">VIDEO DISCOVERY STUDIO</div></div><div class="pill good">Research-first • rights-aware</div></header>
 <main>
-<section class="hero"><div class="eyebrow">FROM IDEA TO SHORT-FORM STORY</div><h1>Build stories that<br><span style="color:var(--gold)">move people forward.</span></h1><p>Create an English-language content package for YouTube Shorts, Instagram Reels and TikTok — built around business, wealth, technology and ideas that matter.</p><div><span class="pill">BUSINESS</span><span class="pill">WEALTH</span><span class="pill">AI & TECH</span><span class="pill">ECONOMICS</span><span class="pill">MINDSET</span></div></section>
-<div class="layout">
-<section class="panel"><h2>01 / Story brief</h2>
-<div class="field"><label for="topic">Topic or person</label><input id="topic" placeholder="e.g. How Nvidia became an AI powerhouse"></div>
-<div class="two"><div class="field"><label for="category">Content category</label><select id="category"><option>Business & wealth</option><option>Technology & AI</option><option>Success & failure</option><option>Money & economics</option><option>Mindset & lifestyle</option></select></div><div class="field"><label for="duration">Video length</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div></div>
-<div class="field"><label for="angle">Story angle / key takeaway</label><textarea id="angle" placeholder="What surprising lesson should the viewer remember?"></textarea></div>
-<div class="field"><label for="sources">Research links or verified facts (optional)</label><textarea id="sources" placeholder="Paste source URLs, figures, dates or notes. Verify claims before publishing."></textarea></div>
-<div class="actions"><button class="btn" id="generate">Build content package</button><button class="btn secondary" id="sample">Load sample brief</button></div><div class="status" id="status" aria-live="polite"></div>
-<p class="note">Preview note: this first browser build creates a structured draft locally in your browser. It does not pretend to perform live research, generate audio or render an MP4 yet.</p>
+<section class="hero"><div class="eyebrow">Find the story others missed</div><h1>Находим необычные видео. Находим историю внутри.</h1><p>Ищем реальные ролики в открытых источниках, проверяем происхождение и права, отбираем материал для будущего короткого контента.</p></section>
+<section class="panel">
+<div class="eyebrow">01 / Discovery search</div><h2>Поиск видео по всему миру</h2>
+<div class="searchrow"><input id="query" placeholder="Например: remote village, unusual invention, street artist" value=""><button id="searchBtn">Искать видео</button></div>
+<div class="filters"><label><input type="checkbox" id="commons" checked> Wikimedia Commons</label><label><input type="checkbox" id="archive" checked> Internet Archive</label></div>
+<small>Это реальные поисковые запросы к открытым каталогам. YouTube, Vimeo, Dailymotion и Reddit добавим через разрешённые официальные способы доступа — не через незаконное скачивание.</small>
+<div id="searchStatus" class="status">Введите тему на английском или русском и нажмите «Искать видео».</div>
+<div id="results" class="grid"><div class="empty">Здесь появятся найденные материалы с источниками и сведениями о лицензии.</div></div>
 </section>
-<section class="panel"><h2>02 / Creator output</h2>
-<div class="outlabel">OPENING HOOK</div><div class="output" id="hook">Your first two seconds appear here.</div>
-<div class="outlabel">ENGLISH VOICEOVER SCRIPT</div><div class="output" id="script">Your story script appears here.</div>
-<div class="outlabel">TITLE</div><div class="output" id="title">Short-form title appears here.</div>
-<div class="outlabel">DESCRIPTION & HASHTAGS</div><div class="output" id="caption">Caption and hashtags appear here.</div>
-<div class="actions"><button class="btn secondary" id="copy">Copy full package</button></div>
+<div class="two">
+<section class="panel"><div class="eyebrow">02 / Add your source</div><h2>Добавить ссылку или файл</h2><p>Для небольших сайтов и каналов можно добавить ссылку вручную. Приложение не считает её автоматически разрешённой для повторного использования.</p>
+<input id="sourceUrl" placeholder="https://... ссылка на страницу видео">
+<input id="sourceTitle" placeholder="Название / описание (необязательно)" style="margin-top:9px">
+<button id="addSource" class="secondary" style="margin-top:10px">Добавить в исследование</button>
+<div id="manualStatus" class="status">Ссылка будет сохранена в текущем списке браузера. Права нужно проверить отдельно.</div>
+<label style="display:block;margin-top:16px">Локальный видеофайл для предварительного просмотра<input type="file" id="videoFile" accept="video/*" style="margin-top:7px"></label>
+<video id="localVideo" controls hidden></video>
+</section>
+<section class="panel"><div class="eyebrow">03 / Research shortlist</div><h2>Материалы на проверку</h2><p>Добавляйте кандидатов из поиска. Перед монтажом требуется проверить лицензию и условия переработки.</p>
+<div id="queue"><div class="empty">Пока список пуст.</div></div>
+<button id="exportQueue" class="secondary" style="margin-top:12px">Экспортировать список JSON</button>
 </section></div>
-</main>
+<section class="panel"><div class="eyebrow">04 / Production pipeline</div><h2>От найденного видео до готового ролика</h2>
+<div class="grid">
+<div class="result"><span class="pill good">Сейчас работает</span><h3>Поиск в открытых каталогах</h3><p>Wikimedia Commons и Internet Archive. Ссылки и доступные сведения о правах.</p></div>
+<div class="result"><span class="pill warn">Следующий модуль</span><h3>Story Intelligence</h3><p>Транскрипция, смысловой анализ, персонажи, конфликт, поворот и сильные моменты.</p></div>
+<div class="result"><span class="pill warn">Следующий модуль</span><h3>Intelligent Editor</h3><p>Выбор фрагментов, вертикальный кадр, темп, титры, озвучка и сборка через FFmpeg.</p></div>
+<div class="result"><span class="pill warn">Следующий модуль</span><h3>SHOHIN WEALTH Finish</h3><p>Обложка, английский заголовок, описание, хештеги и экспорт готового видео.</p></div>
+</div></section>
+<section class="panel"><h3>Правила использования материалов</h3><p>Wikimedia Commons: проверяйте конкретную лицензию файла, требования к атрибуции и ShareAlike. Internet Archive: наличие файла в архиве не означает автоматического разрешения на коммерческое использование или переработку — проверяйте поле прав и первоисточник. Для YouTube и соцсетей используйте только разрешённые способы доступа и материалы, на которые у вас есть права.</p></section>
+</main><footer>SHOHIN • Android-first project • Browser preview milestone</footer>
 <script>
-const $=id=>document.getElementById(id);let packageText='';
-function build(){const topic=$('topic').value.trim(),angle=$('angle').value.trim(),cat=$('category').value,d=Number($('duration').value),sources=$('sources').value.trim();if(!topic){$('status').textContent='Add a topic first.';$('topic').focus();return}
-const hook='Most people see '+topic+' as just another story. The real lesson is much bigger.';
-const words=Math.round(d*2.15),core=angle||'The important question is not only what happened, but why it happened — and what we can learn from it.';
-const script=hook+'\n\nHere is the context: '+topic+'. In '+cat.toLowerCase()+', the details matter. '+core+'\n\nThe takeaway: look beyond the headline. Understand the decisions, the risks and the long-term thinking behind the result. That is how you turn information into insight.';
-const title=topic+' — The lesson behind the story';
-const caption='A deeper look at '+topic+'. Follow SHOHIN WEALTH for clear stories about business, money and technology.\n\n#Business #Wealth #Technology #Mindset #SHOHINWEALTH #Shorts';
-$('hook').textContent=hook;$('script').textContent=script;$('title').textContent=title;$('caption').textContent=caption;
-packageText='HOOK\n'+hook+'\n\nVOICEOVER SCRIPT\n'+script+'\n\nTITLE\n'+title+'\n\nDESCRIPTION & HASHTAGS\n'+caption+'\n\nRESEARCH NOTES\n'+(sources||'No sources supplied. Verify all factual claims before publishing.');
-$('status').textContent='Draft package created locally. Verify facts and sources before publishing.'}
-$('generate').addEventListener('click',build);$('sample').addEventListener('click',()=>{$('topic').value='How Nvidia became central to the AI boom';$('category').value='Technology & AI';$('duration').value='45';$('angle').value='A long-term bet on accelerated computing helped position the company at the center of a major technology shift.';$('sources').value='Add primary sources and current figures before publication.';$('status').textContent='Sample brief loaded. Press Build content package.'});
-$('copy').addEventListener('click',async()=>{if(!packageText){$('status').textContent='Build a package first.';return}try{await navigator.clipboard.writeText(packageText);$('status').textContent='Full package copied.'}catch(e){$('status').textContent='Clipboard access unavailable in this browser.'}});
+const $=id=>document.getElementById(id);let shortlist=[];
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(msg,error=false){$('searchStatus').textContent=msg;$('searchStatus').className='status'+(error?' error':'');}
+function addItem(item){if(shortlist.some(x=>x.url===item.url))return;shortlist.push(item);renderQueue();}
+function renderQueue(){$('queue').innerHTML=shortlist.length?shortlist.map((x,i)=>'<div class="queueitem"><span><b>'+esc(x.title)+'</b><br><small>'+esc(x.source)+' • '+esc(x.rights||'Проверить права')+'</small></span><button class="secondary" data-remove="'+i+'">×</button></div>').join(''):'<div class="empty">Пока список пуст.</div>';document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{shortlist.splice(+b.dataset.remove,1);renderQueue();});}
+function card(x){const right=x.rights||'Не указано — требуется проверка';const approved=x.approved;return '<article class="result"><span class="pill '+(approved?'good':'warn')+'">'+(approved?'Лицензия указана':'Проверить права')+'</span><h3>'+esc(x.title)+'</h3><div class="meta">'+esc(x.source)+(x.creator?' • '+esc(x.creator):'')+(x.year?' • '+esc(x.year):'')+'</div><p>'+esc((x.description||'Описание не предоставлено').slice(0,360))+'</p><div class="meta">Права: '+esc(right)+'</div><div class="actions"><a href="'+esc(x.url)+'" target="_blank" rel="noopener">Открыть первоисточник ↗</a><button data-add="'+esc(encodeURIComponent(JSON.stringify(x)))+'">В список</button></div></article>';}
+async function commons(q){const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filemime:video '+q)+'&gsrnamespace=6&gsrlimit=18&prop=imageinfo&iiprop=url|extmetadata&format=json&origin=*';const r=await fetch(url);if(!r.ok)throw Error('Wikimedia HTTP '+r.status);const j=await r.json();return Object.values(j.query?.pages||{}).map(p=>{const ii=p.imageinfo?.[0]||{},m=ii.extmetadata||{};const val=k=>(m[k]?.value||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();const lic=val('LicenseShortName');const url=ii.descriptionurl||ii.url;return {title:p.title.replace(/^File:/,''),source:'Wikimedia Commons',creator:val('Artist'),description:val('ImageDescription')||val('ObjectName'),rights:lic||'Лицензия не указана',licenseUrl:val('LicenseUrl'),url,mediaUrl:ii.url,approved:!!lic};}).filter(x=>x.url);}
+async function archive(q){const query='mediatype:movies AND ('+q.replace(/[():"]/g,' ') +')';const url='https://archive.org/advancedsearch.php?q='+encodeURIComponent(query)+'&fl[]=identifier,title,creator,year,description,licenseurl,rights&rows=18&page=1&output=json';const r=await fetch(url);if(!r.ok)throw Error('Internet Archive HTTP '+r.status);const j=await r.json();return (j.response?.docs||[]).map(d=>({title:d.title||d.identifier,source:'Internet Archive',creator:Array.isArray(d.creator)?d.creator.join(', '):d.creator,year:d.year,description:Array.isArray(d.description)?d.description.join(' '):d.description,rights:d.licenseurl||d.rights||'Не указано — требуется проверка',licenseUrl:d.licenseurl,url:'https://archive.org/details/'+d.identifier,approved:!!d.licenseurl}));}
+$('searchBtn').onclick=async()=>{const q=$('query').value.trim();if(!q){setStatus('Сначала напишите, что ищем.');return;}const tasks=[];if($('commons').checked)tasks.push(commons(q));if($('archive').checked)tasks.push(archive(q));if(!tasks.length){setStatus('Выберите хотя бы один источник.',true);return;}$('searchBtn').disabled=true;$('results').innerHTML='<div class="empty">Идёт поиск в выбранных каталогах…</div>';setStatus('Подключаемся к открытым каталогам…');const settled=await Promise.allSettled(tasks);let items=[],errors=[];settled.forEach((s,i)=>{if(s.status==='fulfilled')items.push(...s.value);else errors.push(s.reason?.message||'Ошибка источника');});$('results').innerHTML=items.length?items.map(card).join(''):'<div class="empty">Материалы не найдены. Попробуйте более короткий запрос на английском.</div>';document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{try{addItem(JSON.parse(decodeURIComponent(b.dataset.add)));b.textContent='Добавлено ✓';}catch(e){}});setStatus('Найдено материалов: '+items.length+'. '+(errors.length?'Ошибки: '+errors.join('; '):'Поиск завершён.')+(items.length?' Проверьте права каждого файла до монтажа.':''),errors.length>0&&!items.length);$('searchBtn').disabled=false;};
+$('addSource').onclick=()=>{const u=$('sourceUrl').value.trim();if(!/^https?:\/\//i.test(u)){$('manualStatus').textContent='Введите корректную ссылку, начинающуюся с http:// или https://';return;}addItem({title:$('sourceTitle').value.trim()||u,source:'Добавлено вручную',url:u,rights:'Не проверено — нужно разрешение или лицензия'});$('manualStatus').textContent='Добавлено в список. Это не подтверждает право на скачивание или переработку.';$('sourceUrl').value='';$('sourceTitle').value='';};
+$('videoFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const v=$('localVideo');v.src=URL.createObjectURL(f);v.hidden=false;v.load();};
+$('exportQueue').onclick=()=>{const blob=new Blob([JSON.stringify({project:'SHOHIN WEALTH',exportedAt:new Date().toISOString(),items:shortlist},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-research-shortlist.json';a.click();URL.revokeObjectURL(a.href);};
 </script></body></html>
