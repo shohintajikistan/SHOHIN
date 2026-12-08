@@ -52,7 +52,7 @@
   }
   function analyzeAccount(posts){
     const analyzed=(posts||[]).map(p=>({...p,analysis:analyzePost(p)}));
-    const valid=analyzed.filter(p=>p.analysis.dataCompleteness>=.4);
+    const valid=analyzed.filter(p=>p.analysis.score!==null);
     const avg=key=>{const a=valid.map(p=>p.analysis.metrics[key]).filter(v=>v!=null);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null;};
     const topics={};valid.forEach(p=>p.analysis.topic.forEach(t=>{topics[t.id]??={...t,posts:0,totalScore:0};topics[t.id].posts++;topics[t.id].totalScore+=p.analysis.score;}));
     const topTopics=Object.values(topics).map(t=>({...t,averageScore:Math.round(t.totalScore/t.posts)})).sort((a,b)=>b.averageScore-a.averageScore||b.posts-a.posts);
