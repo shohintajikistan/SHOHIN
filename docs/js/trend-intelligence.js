@@ -18,11 +18,11 @@
   const num=v=>metric(v)??0;
   function parseCsv(text){
     const rows=[];let row=[],cell='',quoted=false;
-    const s=String(text||'').replace(/^\\uFEFF/,'');
-    for(let i=0;i<s.length;i++){const c=s[i];if(quoted){if(c==='"'&&s[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===','){row.push(cell);cell='';}else if(c==='\\n'){row.push(cell);rows.push(row);row=[];cell='';}else if(c!=='\\r')cell+=c;}
+    const source=String(text||'').replace(/^\uFEFF/,'');
+    for(let i=0;i<source.length;i++){const c=source[i];if(quoted){if(c==='"'&&source[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===','){row.push(cell);cell='';}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}else if(c!=='\r')cell+=c;}
     if(cell.length||row.length){row.push(cell);rows.push(row);}
     if(rows.length<2)return [];
-    const headers=rows.shift().map(h=>String(h||'').trim().toLowerCase().replace(/[\\s_\\-]+/g,''));
+    const headers=rows.shift().map(h=>String(h||'').trim().toLowerCase().replace(/[\s_-]+/g,''));
     const aliases={account:['account','username','handle','profile','profileusername'],caption:['caption','title','description','text','postcaption'],url:['permalink','url','posturl','link'],followers:['followers','followerscount','followercount','accountfollowers'],views:['views','viewcount','plays','videoviews','totalviews'],likes:['likes','likecount'],comments:['comments','commentscount','commentcount'],shares:['shares','sharecount','reposts'],saves:['saves','saved','savecount'],durationSeconds:['duration','durationseconds','videoduration'],averageWatchSeconds:['averagewatchtime','averagewatchseconds','avgwatchtime','averagesecondswatched'],publishedAt:['timestamp','date','publisheddate','createdat']};
     const index={};for(const [field,names] of Object.entries(aliases))index[field]=headers.findIndex(h=>names.includes(h));
     return rows.filter(r=>r.some(v=>String(v||'').trim())).map(r=>{const out={};for(const [field,i] of Object.entries(index)){if(i<0)continue;const v=String(r[i]??'').trim();if(!v)continue;out[field]=['followers','views','likes','comments','shares','saves','durationSeconds','averageWatchSeconds'].includes(field)?metric(v):v;}return out;}).filter(x=>x.caption||x.url||x.views!==undefined||x.likes!==undefined);
