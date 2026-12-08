@@ -1,12 +1,26 @@
 # SHOHIN
 
-Новый проект SHOHIN. Репозиторий очищен от предыдущих проектов; разработка начинается с чистой архитектуры.
+Offline-first creative intelligence platform. The first implementation milestone is the **Story Intelligence Engine**.
 
-## План
+## Story Intelligence Engine v0.1
 
-1. Story Intelligence Engine — анализ источников, проверка фактов и построение сценарной структуры.
-2. Production Engine — подготовка видео, озвучка, субтитры и монтаж.
-3. SHOHIN WEALTH — обложки, публикационные материалы и управление медиабрендом.
-4. Android-приложение и веб-предпросмотр.
+- Runs locally with Python 3.10+ and no external API or third-party package requirement.
+- Extracts candidate characters, narrative events, conflict signals, turning points, climax candidates and resolution candidates from supplied text.
+- Produces JSON for later use by the SHOHIN app and production pipeline.
+- Keeps evidence attached to extracted events and explicitly warns that heuristic interpretations need editorial review.
 
-Основной принцип: бесплатные и открытые инструменты там, где это возможно; никаких фиктивных функций и скрытых платных зависимостей.
+### Run locally
+
+```bash
+python -m unittest discover -s tests -v
+python -m story_engine.cli examples/sample_story_ru.txt analysis.json
+```
+
+## Development roadmap
+
+1. Story Intelligence Engine — source ingestion, narrative graph, evidence-grounded analysis and script structure.
+2. Production Engine — licensed/source media workflow, editing, voice, subtitles and export.
+3. SHOHIN WEALTH — brand assets, packaging, publishing metadata and analytics.
+4. Responsive web preview, then Android APK.
+
+No feature is considered complete until it has working implementation and tests. Paid APIs are not required for the core engine.
