@@ -39,7 +39,24 @@ footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var
 <div id="results" class="grid"><div class="empty">Здесь появятся найденные материалы с источниками и сведениями о лицензии.</div></div>
 </section>
 <div class="two">
-<section class="panel"><div class="eyebrow">02 / Add your source</div><h2>Добавить ссылку или файл</h2><p>Для небольших сайтов и каналов можно добавить ссылку вручную. Приложение не считает её автоматически разрешённой для повторного использования.</p>
+<section class="panel" id="trendLab">
+<div class="eyebrow">02 / Trend intelligence brain</div><h2>Исследование Instagram и интереса аудитории</h2>
+<p>Добавляйте публичные показатели Reels, которые вы можете просматривать или законно получить. SHOHIN сравнит ролики, выявит сильные темы и сформирует план поиска. Автоматический сбор закрытой статистики и обход ограничений Instagram не выполняются.</p>
+<div class="two"><label>Аккаунт / канал<input id="trendAccount" placeholder="@wealth или название страницы"></label><label>Ссылка на профиль<input id="trendProfile" placeholder="https://www.instagram.com/..."></label></div>
+<div class="eyebrow" style="margin-top:18px">Добавить показатели одного Reels</div>
+<div class="two"><label>Тема / подпись / заголовок<input id="trendCaption" placeholder="История предпринимателя, который..."></label><label>Ссылка на публикацию<input id="trendPostUrl" placeholder="https://www.instagram.com/reel/..."></label></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+<label>Подписчики<input id="trendFollowers" type="number" min="0" placeholder="100000"></label><label>Просмотры<input id="trendViews" type="number" min="0" placeholder="250000"></label><label>Лайки<input id="trendLikes" type="number" min="0" placeholder="12000"></label><label>Комментарии<input id="trendComments" type="number" min="0" placeholder="300"></label><label>Репосты<input id="trendShares" type="number" min="0" placeholder="800"></label><label>Сохранения<input id="trendSaves" type="number" min="0" placeholder="1500"></label><label>Длительность, сек<input id="trendDuration" type="number" min="0" placeholder="30"></label><label>Средний просмотр, сек<input id="trendWatch" type="number" min="0" placeholder="22"></label>
+</div>
+<div class="actions"><button id="addTrendPost">Добавить публикацию в анализ</button><button class="secondary" id="clearTrend">Очистить исследование</button></div>
+<div id="trendStatus" class="status">Пока нет добавленных показателей. Начните с публичных данных Wealth и похожих страниц.</div>
+<div class="two" style="margin-top:14px"><div class="result"><span class="pill">Изучено публикаций</span><h3 id="trendCount">0</h3><small>Только добавленные данные</small></div><div class="result"><span class="pill">Средний редакционный сигнал</span><h3 id="trendAverage">—</h3><small>Не прогноз просмотров</small></div></div>
+<h3>Какие темы показывают сильные сигналы</h3><div id="trendTopics" class="grid"><div class="empty">После добавления данных появится сравнение направлений.</div></div>
+<h3>Публикации в исследовании</h3><div id="trendPosts"><div class="empty">Пока список пуст.</div></div>
+<h3>План следующего поиска</h3><label>Что исследуем дальше?<input id="trendNextTopic" placeholder="Например: малоизвестные истории успеха"></label>
+<div class="actions"><button id="makeTrendPlan">Создать план поиска</button><button class="secondary" id="exportTrend">Экспортировать анализ JSON</button></div><div id="trendPlan" class="status">План появится здесь.</div>
+</section>
+<section class="panel"><div class="eyebrow">03 / Add your source</div><h2>Добавить ссылку или файл</h2><p>Для небольших сайтов и каналов можно добавить ссылку вручную. Приложение не считает её автоматически разрешённой для повторного использования.</p>
 <input id="sourceUrl" placeholder="https://... ссылка на страницу видео">
 <input id="sourceTitle" placeholder="Название / описание (необязательно)" style="margin-top:9px">
 <button id="addSource" class="secondary" style="margin-top:10px">Добавить в исследование</button>
