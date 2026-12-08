@@ -60,7 +60,7 @@ footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var
 </div></section>
 <section class="panel"><h3>Правила использования материалов</h3><p>Wikimedia Commons: проверяйте конкретную лицензию файла, требования к атрибуции и ShareAlike. Internet Archive: наличие файла в архиве не означает автоматического разрешения на коммерческое использование или переработку — проверяйте поле прав и первоисточник. Для YouTube и соцсетей используйте только разрешённые способы доступа и материалы, на которые у вас есть права.</p></section>
 </main><footer>SHOHIN • Android-first project • Browser preview milestone</footer>
-<script src="./js/discovery-brain.js"></script>
+<script src="./js/discovery-brain.js"></script>\n<script src="./js/trend-intelligence.js"></script>
 <script>
 const $=id=>document.getElementById(id);let shortlist=[];
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -73,5 +73,35 @@ async function archive(q){const query='mediatype:movies AND ('+q.replace(/[():"]
 $('searchBtn').onclick=async()=>{const q=$('query').value.trim();if(!q){setStatus('Сначала напишите, что ищем.');return;}const providers=[];if($('commons').checked)providers.push({name:'Wikimedia Commons',fn:commons});if($('archive').checked)providers.push({name:'Internet Archive',fn:archive});if(!providers.length){setStatus('Выберите хотя бы один источник.',true);return;}$('searchBtn').disabled=true;$('results').innerHTML='<div class="empty">Поисковой мозг строит варианты запроса и исследует источники…</div>';const plan=window.SHOHINBrain.expandQuery(q);setStatus('Мозг подготовил '+plan.length+' поисковых формулировки. Ищем параллельно…');const jobs=providers.flatMap(p=>plan.map(term=>({provider:p.name,term,promise:p.fn(term)})));const settled=await Promise.allSettled(jobs.map(x=>x.promise));let items=[],errors=[];settled.forEach((s,i)=>{if(s.status==='fulfilled')items.push(...s.value);else errors.push(jobs[i].provider+': '+(s.reason?.message||'ошибка'));});const ranked=window.SHOHINBrain.rankCandidates(items,q);$('results').innerHTML=ranked.length?ranked.map(card).join(''):'<div class="empty">Подходящих видео не найдено. Попробуйте уточнить тему или выбрать другую формулировку.</div>';document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{try{addItem(JSON.parse(decodeURIComponent(b.dataset.add)));b.textContent='Добавлено ✓';}catch(e){}});const sources=[...new Set(ranked.map(x=>x.source))];setStatus('Поисковой мозг обработал '+plan.length+' формулировки и '+jobs.length+' поисковых запросов. Найдено: '+ranked.length+'. Источники: '+(sources.join(', ')||'нет')+'. '+(errors.length?'Не ответили: '+[...new Set(errors)].join('; '):'Все запросы завершены.')+' Оценка — редакционный потенциал, не прогноз просмотров. Права проверяйте отдельно.',errors.length>0&&!ranked.length);$('searchBtn').disabled=false;};
 $('addSource').onclick=()=>{const u=$('sourceUrl').value.trim();if(!/^https?:\/\//i.test(u)){$('manualStatus').textContent='Введите корректную ссылку, начинающуюся с http:// или https://';return;}addItem({title:$('sourceTitle').value.trim()||u,source:'Добавлено вручную',url:u,rights:'Не проверено — нужно разрешение или лицензия'});$('manualStatus').textContent='Добавлено в список. Это не подтверждает право на скачивание или переработку.';$('sourceUrl').value='';$('sourceTitle').value='';};
 $('videoFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const v=$('localVideo');v.src=URL.createObjectURL(f);v.hidden=false;v.load();};
-$('exportQueue').onclick=()=>{const blob=new Blob([JSON.stringify({project:'SHOHIN',exportedAt:new Date().toISOString(),items:shortlist},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-research-shortlist.json';a.click();URL.revokeObjectURL(a.href);};
+
+const trendStoreKey='shohin-trend-research-v1';
+let trendPosts=[];let trendAccount='';
+try{const saved=JSON.parse(localStorage.getItem(trendStoreKey)||'{}');trendPosts=Array.isArray(saved.posts)?saved.posts:[];trendAccount=saved.account||'';}catch(e){}
+$('trendAccount').value=trendAccount;
+function saveTrend(){try{localStorage.setItem(trendStoreKey,JSON.stringify({account:trendAccount,posts:trendPosts}));}catch(e){$('trendStatus').textContent='Не удалось сохранить в памяти браузера. Экспортируйте JSON.';}}
+function renderTrend(){
+ const report=window.SHOHINTrendBrain.analyzeAccount(trendPosts);
+ $('trendCount').textContent=report.analyzedCount;
+ $('trendAverage').textContent=report.averageScore==null?'—':report.averageScore+'/100';
+ $('trendTopics').innerHTML=report.topTopics.length?report.topTopics.map(t=>'<article class="result"><span class="pill">'+t.posts+' публикаций</span><h3>'+esc(t.name)+'</h3><strong>'+t.averageScore+'/100</strong><small>Средний сигнал по добавленным роликам</small></article>').join(''):'<div class="empty">Недостаточно данных для сравнения тем.</div>';
+ $('trendPosts').innerHTML=report.posts.length?report.posts.map((p,i)=>'<div class="queueitem"><span><b>'+esc((p.caption||'Без описания').slice(0,120))+'</b><br><small>'+esc(p.account||trendAccount||'Аккаунт не указан')+' • '+(p.analysis.score)+'/100 • полнота данных '+Math.round(p.analysis.dataCompleteness*100)+'%</small></span><button class="secondary" data-trend-remove="'+i+'">×</button></div>').join(''):'<div class="empty">Пока список пуст.</div>';
+ document.querySelectorAll('[data-trend-remove]').forEach(b=>b.onclick=()=>{trendPosts.splice(+b.dataset.trendRemove,1);saveTrend();renderTrend();});
+}
+$('addTrendPost').onclick=()=>{
+ trendAccount=$('trendAccount').value.trim();
+ const caption=$('trendCaption').value.trim();
+ const fields=['trendFollowers','trendViews','trendLikes','trendComments','trendShares','trendSaves','trendDuration','trendWatch'];
+ const values=fields.map(id=>$(id).value.trim());
+ if(!caption){$('trendStatus').textContent='Добавьте тему, заголовок или описание публикации.';return;}
+ const [followers,views,likes,comments,shares,saves,durationSeconds,averageWatchSeconds]=values.map(v=>v===''?null:Number(v));
+ if(values.some(v=>v!==''&&(!Number.isFinite(Number(v))||Number(v)<0))){$('trendStatus').textContent='Показатели должны быть неотрицательными числами.';return;}
+ const post={account:trendAccount,profileUrl:$('trendProfile').value.trim(),url:$('trendPostUrl').value.trim(),caption,followers,views,likes,comments,shares,saves,durationSeconds,averageWatchSeconds,addedAt:new Date().toISOString()};
+ trendPosts.push(post);saveTrend();renderTrend();$('trendCaption').value='';$('trendPostUrl').value='';fields.forEach(id=>$(id).value='');
+ $('trendStatus').textContent='Публикация добавлена. SHOHIN сравнит её с другими записями этого исследования.';
+};
+$('clearTrend').onclick=()=>{if(!confirm('Очистить все добавленные показатели этого исследования?'))return;trendPosts=[];saveTrend();renderTrend();$('trendStatus').textContent='Исследование очищено.';};
+$('makeTrendPlan').onclick=()=>{const topic=$('trendNextTopic').value.trim();if(!topic){$('trendPlan').textContent='Введите тему для следующего поиска.';return;}const plan=window.SHOHINTrendBrain.buildResearchPlan(topic,30);$('trendPlan').textContent='Тема: '+plan.topic+'. Запросы: '+plan.queries.join(' • ')+'. Критерии: '+plan.selectionCriteria.join(' • ');};
+$('exportTrend').onclick=()=>{const report=window.SHOHINTrendBrain.analyzeAccount(trendPosts);const blob=new Blob([JSON.stringify({project:'SHOHIN',account:trendAccount,exportedAt:new Date().toISOString(),report},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-trend-research.json';a.click();URL.revokeObjectURL(a.href);};
+renderTrend();
+\n$('exportQueue').onclick=()=>{const blob=new Blob([JSON.stringify({project:'SHOHIN',exportedAt:new Date().toISOString(),items:shortlist},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-research-shortlist.json';a.click();URL.revokeObjectURL(a.href);};
 </script></body></html>
