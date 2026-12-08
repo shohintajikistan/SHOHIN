@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10151d"><title>SHOHIN — Video Discovery Studio</title>
+<meta name="theme-color" content="#10151d"><title>SHOHIN — Global Video Discovery</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1017;--panel:#141c27;--panel2:#1b2634;--line:#29384a;--muted:#9aabba;--text:#eef4fa;--gold:#e6b85c;--green:#77d6a3;--red:#ff9b91}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#24374a 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -27,7 +27,7 @@ footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var
 @media(max-width:680px){header{align-items:flex-start;flex-direction:column}.two{grid-template-columns:1fr}.searchrow button{width:100%}}
 </style></head>
 <body>
-<header><div><div class="brand">SHOHIN<span> WEALTH</span></div><div class="sub">VIDEO DISCOVERY STUDIO</div></div><div class="pill good">Research-first • rights-aware</div></header>
+<header><div><div class="brand">SHOHIN</div><div class="sub">VIDEO DISCOVERY STUDIO</div></div><div class="pill good">Research-first • rights-aware</div></header>
 <main>
 <section class="hero"><div class="eyebrow">Find the story others missed</div><h1>Находим необычные видео. Находим историю внутри.</h1><p>Ищем реальные ролики в открытых источниках, проверяем происхождение и права, отбираем материал для будущего короткого контента.</p></section>
 <section class="panel">
@@ -56,7 +56,7 @@ footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var
 <div class="result"><span class="pill good">Сейчас работает</span><h3>Поиск в открытых каталогах</h3><p>Wikimedia Commons и Internet Archive. Ссылки и доступные сведения о правах.</p></div>
 <div class="result"><span class="pill warn">Следующий модуль</span><h3>Story Intelligence</h3><p>Транскрипция, смысловой анализ, персонажи, конфликт, поворот и сильные моменты.</p></div>
 <div class="result"><span class="pill warn">Следующий модуль</span><h3>Intelligent Editor</h3><p>Выбор фрагментов, вертикальный кадр, темп, титры, озвучка и сборка через FFmpeg.</p></div>
-<div class="result"><span class="pill warn">Следующий модуль</span><h3>SHOHIN WEALTH Finish</h3><p>Обложка, английский заголовок, описание, хештеги и экспорт готового видео.</p></div>
+<div class="result"><span class="pill warn">Следующий модуль</span><h3>SHOHIN Finish</h3><p>Обложка, английский заголовок, описание, хештеги и экспорт готового видео.</p></div>
 </div></section>
 <section class="panel"><h3>Правила использования материалов</h3><p>Wikimedia Commons: проверяйте конкретную лицензию файла, требования к атрибуции и ShareAlike. Internet Archive: наличие файла в архиве не означает автоматического разрешения на коммерческое использование или переработку — проверяйте поле прав и первоисточник. Для YouTube и соцсетей используйте только разрешённые способы доступа и материалы, на которые у вас есть права.</p></section>
 </main><footer>SHOHIN • Android-first project • Browser preview milestone</footer>
@@ -72,5 +72,5 @@ async function archive(q){const query='mediatype:movies AND ('+q.replace(/[():"]
 $('searchBtn').onclick=async()=>{const q=$('query').value.trim();if(!q){setStatus('Сначала напишите, что ищем.');return;}const tasks=[];if($('commons').checked)tasks.push(commons(q));if($('archive').checked)tasks.push(archive(q));if(!tasks.length){setStatus('Выберите хотя бы один источник.',true);return;}$('searchBtn').disabled=true;$('results').innerHTML='<div class="empty">Идёт поиск в выбранных каталогах…</div>';setStatus('Подключаемся к открытым каталогам…');const settled=await Promise.allSettled(tasks);let items=[],errors=[];settled.forEach((s,i)=>{if(s.status==='fulfilled')items.push(...s.value);else errors.push(s.reason?.message||'Ошибка источника');});$('results').innerHTML=items.length?items.map(card).join(''):'<div class="empty">Материалы не найдены. Попробуйте более короткий запрос на английском.</div>';document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{try{addItem(JSON.parse(decodeURIComponent(b.dataset.add)));b.textContent='Добавлено ✓';}catch(e){}});setStatus('Найдено материалов: '+items.length+'. '+(errors.length?'Ошибки: '+errors.join('; '):'Поиск завершён.')+(items.length?' Проверьте права каждого файла до монтажа.':''),errors.length>0&&!items.length);$('searchBtn').disabled=false;};
 $('addSource').onclick=()=>{const u=$('sourceUrl').value.trim();if(!/^https?:\/\//i.test(u)){$('manualStatus').textContent='Введите корректную ссылку, начинающуюся с http:// или https://';return;}addItem({title:$('sourceTitle').value.trim()||u,source:'Добавлено вручную',url:u,rights:'Не проверено — нужно разрешение или лицензия'});$('manualStatus').textContent='Добавлено в список. Это не подтверждает право на скачивание или переработку.';$('sourceUrl').value='';$('sourceTitle').value='';};
 $('videoFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const v=$('localVideo');v.src=URL.createObjectURL(f);v.hidden=false;v.load();};
-$('exportQueue').onclick=()=>{const blob=new Blob([JSON.stringify({project:'SHOHIN WEALTH',exportedAt:new Date().toISOString(),items:shortlist},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-research-shortlist.json';a.click();URL.revokeObjectURL(a.href);};
+$('exportQueue').onclick=()=>{const blob=new Blob([JSON.stringify({project:'SHOHIN',exportedAt:new Date().toISOString(),items:shortlist},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shohin-research-shortlist.json';a.click();URL.revokeObjectURL(a.href);};
 </script></body></html>

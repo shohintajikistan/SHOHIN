@@ -1,6 +1,6 @@
 # SHOHIN
 
-**SHOHIN** is the Android-first video discovery and repurposing studio for the **SHOHIN WEALTH** media brand.
+**SHOHIN** is the Android-first video discovery and repurposing studio for the SHOHIN platform.
 
 ## Product goal
 
@@ -24,7 +24,7 @@ Search results are candidates, not automatically approved assets. Commons licens
 2. **Story Intelligence** — speech transcription, scene understanding, story beats, compelling moments and source-backed context.
 3. **Rights gate** — license/permission checks, attribution records and reuse restrictions before editing.
 4. **Intelligent Editor** — select segments, vertical reframing, pacing, captions, narration and FFmpeg rendering.
-5. **SHOHIN WEALTH finishing** — cover, English title, description, hashtags and export.
+5. **SHOHIN finishing** — cover, English title, description, hashtags and export.
 6. **Android app** — installable APK after the browser workflow is tested.
 
 ## Principles
