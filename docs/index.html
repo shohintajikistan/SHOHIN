@@ -49,6 +49,7 @@ footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var
 <label>Подписчики<input id="trendFollowers" type="number" min="0" placeholder="100000"></label><label>Просмотры<input id="trendViews" type="number" min="0" placeholder="250000"></label><label>Лайки<input id="trendLikes" type="number" min="0" placeholder="12000"></label><label>Комментарии<input id="trendComments" type="number" min="0" placeholder="300"></label><label>Репосты<input id="trendShares" type="number" min="0" placeholder="800"></label><label>Сохранения<input id="trendSaves" type="number" min="0" placeholder="1500"></label><label>Длительность, сек<input id="trendDuration" type="number" min="0" placeholder="30"></label><label>Средний просмотр, сек<input id="trendWatch" type="number" min="0" placeholder="22"></label>
 </div>
 <div class="actions"><button id="addTrendPost">Добавить публикацию в анализ</button><button class="secondary" id="clearTrend">Очистить исследование</button></div>
+<div class="result" style="margin-top:12px"><b>Загрузить реальные данные из CSV</b><p>Подойдёт CSV-экспорт из Meta Business Suite или подготовленная таблица публичных показателей. Секреты и пароли не нужны.</p><input id="trendCsvFile" type="file" accept=".csv,text/csv"><button class="secondary" id="importTrendCsv" style="margin-top:9px">Импортировать CSV</button></div>
 <div id="trendStatus" class="status">Пока нет добавленных показателей. Начните с публичных данных Wealth и похожих страниц.</div>
 <div class="two" style="margin-top:14px"><div class="result"><span class="pill">Изучено публикаций</span><h3 id="trendCount">0</h3><small>Только добавленные данные</small></div><div class="result"><span class="pill">Средний редакционный сигнал</span><h3 id="trendAverage">—</h3><small>Не прогноз просмотров</small></div></div>
 <h3>Какие темы показывают сильные сигналы</h3><div id="trendTopics" class="grid"><div class="empty">После добавления данных появится сравнение направлений.</div></div>
@@ -102,7 +103,12 @@ function renderTrend(){
  $('trendAverage').textContent=report.averageScore==null?'—':report.averageScore+'/100';
  $('trendTopics').innerHTML=report.topTopics.length?report.topTopics.map(t=>'<article class="result"><span class="pill">'+t.posts+' публикаций</span><h3>'+esc(t.name)+'</h3><strong>'+t.averageScore+'/100</strong><small>Средний сигнал по добавленным роликам</small></article>').join(''):'<div class="empty">Недостаточно данных для сравнения тем.</div>';
  $('trendPosts').innerHTML=report.posts.length?report.posts.map((p,i)=>'<div class="queueitem"><span><b>'+esc((p.caption||'Без описания').slice(0,120))+'</b><br><small>'+esc(p.account||trendAccount||'Аккаунт не указан')+' • '+(p.analysis.score)+'/100 • полнота данных '+Math.round(p.analysis.dataCompleteness*100)+'%</small></span><button class="secondary" data-trend-remove="'+i+'">×</button></div>').join(''):'<div class="empty">Пока список пуст.</div>';
- document.querySelectorAll('[data-trend-remove]').forEach(b=>b.onclick=()=>{trendPosts.splice(+b.dataset.trendRemove,1);saveTrend();renderTrend();});
+ document.querySelectorAll('[data-trend-remove]').forEach(b=>b.onclick=()=>{trendPosts.splice(+b.dataset.trendRemove,1);saveTrend();
+$('importTrendCsv').onclick=async()=>{
+ const file=$('trendCsvFile').files?.[0];if(!file){$('trendStatus').textContent='Сначала выберите CSV-файл.';return;}
+ try{const text=await file.text();const imported=window.SHOHINTrendBrain.importCsv(text,$('trendAccount').value.trim());if(!imported.length){$('trendStatus').textContent='Не удалось распознать строки. Проверьте заголовки: Caption, Views, Likes, Comments, Followers и т.д.';return;}trendAccount=$('trendAccount').value.trim();trendPosts.push(...imported);saveTrend();renderTrend();$('trendStatus').textContent='Импортировано строк: '+imported.length+'. Источник отмечен как пользовательский CSV-экспорт; непредоставленные метрики не считаются нулём.';$('trendCsvFile').value='';}catch(e){$('trendStatus').textContent='Ошибка чтения CSV: '+(e.message||'неизвестная ошибка');}
+};
+renderTrend();});
 }
 $('addTrendPost').onclick=()=>{
  trendAccount=$('trendAccount').value.trim();
