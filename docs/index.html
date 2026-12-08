@@ -102,14 +102,14 @@ function renderTrend(){
  $('trendCount').textContent=report.analyzedCount;
  $('trendAverage').textContent=report.averageScore==null?'—':report.averageScore+'/100';
  $('trendTopics').innerHTML=report.topTopics.length?report.topTopics.map(t=>'<article class="result"><span class="pill">'+t.posts+' публикаций</span><h3>'+esc(t.name)+'</h3><strong>'+t.averageScore+'/100</strong><small>Средний сигнал по добавленным роликам</small></article>').join(''):'<div class="empty">Недостаточно данных для сравнения тем.</div>';
- $('trendPosts').innerHTML=report.posts.length?report.posts.map((p,i)=>'<div class="queueitem"><span><b>'+esc((p.caption||'Без описания').slice(0,120))+'</b><br><small>'+esc(p.account||trendAccount||'Аккаунт не указан')+' • '+(p.analysis.score)+'/100 • полнота данных '+Math.round(p.analysis.dataCompleteness*100)+'%</small></span><button class="secondary" data-trend-remove="'+i+'">×</button></div>').join(''):'<div class="empty">Пока список пуст.</div>';
- document.querySelectorAll('[data-trend-remove]').forEach(b=>b.onclick=()=>{trendPosts.splice(+b.dataset.trendRemove,1);saveTrend();
+ $('trendPosts').innerHTML=report.posts.length?report.posts.map((p,i)=>'<div class="queueitem"><span><b>'+esc((p.caption||'Без описания').slice(0,120))+'</b><br><small>'+esc(p.account||trendAccount||'Аккаунт не указан')+' • '+(p.analysis.score==null?'Недостаточно метрик':p.analysis.score+'/100')+' • заполнено '+Math.round(p.analysis.dataCompleteness*100)+'% • '+esc(p.source||'Ручной ввод')+'</small></span><button class="secondary" data-trend-remove="'+i+'">×</button></div>').join(''):'<div class="empty">Пока список пуст.</div>';
+ document.querySelectorAll('[data-trend-remove]').forEach(b=>b.onclick=()=>{trendPosts.splice(+b.dataset.trendRemove,1);saveTrend();renderTrend();});
+}
 $('importTrendCsv').onclick=async()=>{
  const file=$('trendCsvFile').files?.[0];if(!file){$('trendStatus').textContent='Сначала выберите CSV-файл.';return;}
  try{const text=await file.text();const imported=window.SHOHINTrendBrain.importCsv(text,$('trendAccount').value.trim());if(!imported.length){$('trendStatus').textContent='Не удалось распознать строки. Проверьте заголовки: Caption, Views, Likes, Comments, Followers и т.д.';return;}trendAccount=$('trendAccount').value.trim();trendPosts.push(...imported);saveTrend();renderTrend();$('trendStatus').textContent='Импортировано строк: '+imported.length+'. Источник отмечен как пользовательский CSV-экспорт; непредоставленные метрики не считаются нулём.';$('trendCsvFile').value='';}catch(e){$('trendStatus').textContent='Ошибка чтения CSV: '+(e.message||'неизвестная ошибка');}
 };
-renderTrend();});
-}
+renderTrend();
 $('addTrendPost').onclick=()=>{
  trendAccount=$('trendAccount').value.trim();
  const caption=$('trendCaption').value.trim();
