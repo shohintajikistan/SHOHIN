@@ -1,26 +1,30 @@
 # SHOHIN
 
-Offline-first creative intelligence platform. The first implementation milestone is the **Story Intelligence Engine**.
+**SHOHIN** is the Android-first content creation studio for the **SHOHIN WEALTH** media brand.
 
-## Story Intelligence Engine v0.1
+## Product direction
+Create engaging English-language short videos for an international audience about business and wealth, technology and AI, success and failure stories, money and economics, and mindset.
 
-- Runs locally with Python 3.10+ and no external API or third-party package requirement.
-- Extracts candidate characters, narrative events, conflict signals, turning points, climax candidates and resolution candidates from supplied text.
-- Produces JSON for later use by the SHOHIN app and production pipeline.
-- Keeps evidence attached to extracted events and explicitly warns that heuristic interpretations need editorial review.
+## Content workflow
+1. Research Engine — gather facts and reliable source links.
+2. Story Intelligence — shape verified information into a coherent narrative.
+3. Hook Engine — earn attention in the first two seconds.
+4. Script Engine — prepare an English voiceover script.
+5. Voice & Subtitle Engine — generate narration and synced captions.
+6. Production Engine — assemble a vertical short video using permitted media.
+7. SHOHIN WEALTH Branding — create a consistent cover and publishing package.
 
-### Run locally
+## Current milestone: browser preview
+Open the GitHub Pages preview: https://shohintajikistan.github.io/SHOHIN/
 
-```bash
-python -m unittest discover -s tests -v
-python -m story_engine.cli examples/sample_story_ru.txt analysis.json
-```
+The first preview is a local interactive content-package builder. It is not yet the full AI research, voice, subtitle, rendering, or publishing pipeline. Those features must be implemented and tested before they are described as ready.
 
-## Development roadmap
+## Product principles
+- Android APK is the final installable target; browser preview and testing come first.
+- Prefer free and open-source components; do not silently depend on paid APIs.
+- Clearly identify source-backed facts and claims that still need verification.
+- Never claim a draft is researched, voiced, rendered, or published unless that operation actually succeeded.
+- Respect copyright, platform policies, API quotas, and free-tier limits.
 
-1. Story Intelligence Engine — source ingestion, narrative graph, evidence-grounded analysis and script structure.
-2. Production Engine — licensed/source media workflow, editing, voice, subtitles and export.
-3. SHOHIN WEALTH — brand assets, packaging, publishing metadata and analytics.
-4. Responsive web preview, then Android APK.
-
-No feature is considered complete until it has working implementation and tests. Paid APIs are not required for the core engine.
+## Development
+The browser preview is in `docs/index.html`. GitHub Pages deploys it from the `docs/` directory.
