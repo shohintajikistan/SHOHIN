@@ -1,0 +1,21 @@
+name: SHOHIN Discovery Brain Tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/js/**"
+      - "tests/**"
+      - ".github/workflows/discovery-brain-tests.yml"
+  pull_request:
+    paths:
+      - "docs/js/**"
+      - "tests/**"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/discovery-brain.test.js
